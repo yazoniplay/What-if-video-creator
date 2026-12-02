@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-REQUIRED_KEYS = ("LLM_API_KEY", "TTS_API_KEY")
+REQUIRED_KEYS = ("LLM_API_KEY", "CARTESIA_API_KEY")
 
 
 class ConfigError(RuntimeError):
@@ -15,7 +15,7 @@ class ConfigError(RuntimeError):
 @dataclass(frozen=True)
 class Settings:
     llm_api_key: str
-    tts_api_key: str
+    cartesia_api_key: str
 
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
@@ -27,5 +27,5 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         )
     return Settings(
         llm_api_key=source["LLM_API_KEY"].strip(),
-        tts_api_key=source["TTS_API_KEY"].strip(),
+        cartesia_api_key=source["CARTESIA_API_KEY"].strip(),
     )

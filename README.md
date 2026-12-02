@@ -16,7 +16,7 @@ API keys are read from environment variables. In CI they come from GitHub Action
 | Variable | Used by |
 |---|---|
 | `LLM_API_KEY` | script generation |
-| `TTS_API_KEY` | narration |
+| `CARTESIA_API_KEY` | narration (Cartesia TTS, with word timestamps) |
 
 ## Local run
 
