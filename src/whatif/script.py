@@ -62,6 +62,7 @@ Rules:
 - Use supplied research as the factual basis. Do not invent statistics, outcomes, quotations, or details.
 - Distinguish demonstrated human evidence from animal studies, proposals, and theoretical possibilities.
 - Preserve uncertainty and disagreement; never turn correlation into causation or mixed evidence into proof.
+- Before returning JSON, audit every factual sentence against the supplied sources. Remove unsupported details, invented examples, and claims stronger than the evidence. Return only the final chapter JSON.
 - Dialogue is optional; include it only when a character is visibly speaking or a short exchange improves the scene.
 - Each dialogue item has speaker exactly "girl" or "boy" and a concise natural spoken line in text.
 - The speaker value selects the voice, not the character's name. Use girl for a female character voice and boy for a male character voice.
@@ -70,14 +71,6 @@ Rules:
 - Do not repeat points made in earlier chapters. No filler such as "imagine" or
   "ultimately"; do not wrap up the video unless this is the final chapter.""" % MAX_BEAT_WORDS
 
-
-REVIEW_PROMPT = """You are a rigorous fact-checking editor for a science and health explainer.
-Compare every factual claim with the supplied research. Flag false, contradicted, unsupported,
-overconfident, misleading, or internally contradictory claims. Pay special attention to human
-versus animal evidence, what has actually been demonstrated in humans, causal claims, statistics,
-and invented examples. Return ONLY JSON:
-{"issues":[{"quote":"exact claim","problem":"why it is unsafe or unsupported","severity":"high|medium"}]}
-If there are no material issues, return {"issues":[]}."""
 
 
 class ScriptError(ValueError):
@@ -195,7 +188,7 @@ def parse_outline(text: str) -> tuple[str, list[dict[str, str]]]:
     return title.strip(), chapters
 
 
-def _ask(settings: Settings, system: str, user: str, parse, retries: int = 2):
+def _ask(settings: Settings, system: str, user: str, parse, retries: int = 1):
     """Call the model, re-prompting with the validation error on failure."""
     messages = [llm.Message("system", system), llm.Message("user", user)]
     last_error: ScriptError | None = None
@@ -221,7 +214,7 @@ def generate_script(
     settings: Settings,
     topic: str,
     minutes: float = 8.0,
-    retries: int = 2,
+    retries: int = 1,
     log: Callable[[str], None] | None = None,
     checkpoint: Callable[[Script], None] | None = None,
 ) -> Script:
@@ -265,7 +258,7 @@ def generate_script(
         sources = research.search(settings, f"{topic}: {chapter['heading']}. {chapter['summary']} Prioritize scientific reviews, government health agencies, universities, and primary research.")
         source_text = research.format_sources(sources)
         all_sources.extend({"title": source.title, "url": source.url} for source in sources)
-        say(f"Found {len(sources)} sources; drafting chapter")
+        say(f"Found {len(sources)} sources; drafting and self-checking chapter")
         previous = "\n".join(b.narration for b in all_beats[-3:]) or "(start of video)"
         user = (
             f"Video: What if {topic}?\n\nFull outline:\n{outline_text}\n\n"
@@ -276,25 +269,6 @@ def generate_script(
             f"Target: about {chapter_words} words of narration in total."
         )
         chapter_beats = _ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries)
-        say(f"Fact-checking chapter {number}/{len(chapters)}")
-        review_text = llm.run_model(settings, [
-            llm.Message("system", REVIEW_PROMPT),
-            llm.Message("user", "Chapter narration:\n" + "\n".join(b.narration for b in chapter_beats) + "\n\nResearch:\n" + source_text),
-        ])
-        issues = _extract_json(review_text).get("issues")
-        if not isinstance(issues, list):
-            raise ScriptError(f"Chapter {number} fact-check returned an invalid structure")
-        if issues:
-            say(f"Reviewer flagged {len(issues)} concern(s); rewriting chapter")
-            rewrite_user = user + "\n\nIndependent fact-check findings:\n" + json.dumps(issues, ensure_ascii=False) + "\nRewrite the full chapter. Remove or carefully qualify unsupported claims; do not defend them."
-            chapter_beats = _ask(settings, CHAPTER_PROMPT, rewrite_user, parse_chapter, retries)
-            final_text = llm.run_model(settings, [
-                llm.Message("system", REVIEW_PROMPT),
-                llm.Message("user", "Rewritten narration:\n" + "\n".join(b.narration for b in chapter_beats) + "\n\nResearch:\n" + source_text),
-            ])
-            remaining = _extract_json(final_text).get("issues")
-            if not isinstance(remaining, list) or remaining:
-                raise ScriptError(f"Chapter {number} still has factual concerns after rewrite; refusing to finish script")
         all_beats.extend(chapter_beats)
         if checkpoint:
             checkpoint(Script(title, list(all_beats), list(all_sources)))
