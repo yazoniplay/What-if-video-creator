@@ -188,6 +188,7 @@ def generate_script(
     minutes: float = 8.0,
     retries: int = 2,
     log: Callable[[str], None] | None = None,
+    checkpoint: Callable[[Script], None] | None = None,
 ) -> Script:
     if minutes < MIN_MINUTES:
         raise ScriptError(f"minutes must be at least {MIN_MINUTES:g}")
@@ -230,6 +231,8 @@ def generate_script(
             f"Target: about {chapter_words} words of narration in total."
         )
         all_beats.extend(_ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries))
+        if checkpoint:
+            checkpoint(Script(title, list(all_beats)))
         say(
             f"Chapter {number}/{len(chapters)} done "
             f"({sum(len(b.narration.split()) for b in all_beats)} words so far)"

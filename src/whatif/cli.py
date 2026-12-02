@@ -41,6 +41,14 @@ def _script(args: list[str]) -> int:
         print(f"{error}\n{USAGE}", file=sys.stderr)
         return 2
     out = Path(out_value or "output/script.json")
+    partial = out.with_name(out.stem + ".partial.json")
+
+    def save_partial(progress: script.Script) -> None:
+        partial.parent.mkdir(parents=True, exist_ok=True)
+        partial.write_text(
+            json.dumps(dataclasses.asdict(progress), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
     topic = " ".join(args).strip()
     if not topic:
         print(USAGE, file=sys.stderr)
@@ -48,12 +56,17 @@ def _script(args: list[str]) -> int:
     try:
         settings = load_settings()
         result = script.generate_script(
-            settings, topic, minutes, log=lambda m: print(m, file=sys.stderr, flush=True)
+            settings,
+            topic,
+            minutes,
+            log=lambda m: print(m, file=sys.stderr, flush=True),
+            checkpoint=save_partial,
         )
     except (ConfigError, llm.LLMError, script.ScriptError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
+    partial.unlink(missing_ok=True)
     out.write_text(
         json.dumps(dataclasses.asdict(result), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",

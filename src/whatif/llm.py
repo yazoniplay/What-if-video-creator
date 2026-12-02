@@ -18,7 +18,7 @@ from whatif.config import Settings
 API_BASE = "https://api.cloudflare.com/client/v4"
 TIMEOUT_SECONDS = 300
 RETRY_DELAYS = (2, 5, 10)  # seconds before each retry of a transient failure
-TRANSIENT_HTTP = {429, 500, 502, 503, 504}
+TRANSIENT_HTTP = {408, 429, 500, 502, 503, 504}
 # Models that reason before answering unless told not to. Reasoning only slows
 # JSON generation down, so it is switched off for them.
 THINKING_TOGGLE_MODELS = {"@cf/zai-org/glm-4.7-flash"}
