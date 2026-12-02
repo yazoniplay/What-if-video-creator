@@ -8,6 +8,7 @@ runtime dependencies for this stage.
 from __future__ import annotations
 
 import json
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from whatif.config import Settings
 
 API_BASE = "https://api.cloudflare.com/client/v4"
-TIMEOUT_SECONDS = 300
+TIMEOUT_SECONDS = 150
 RETRY_DELAYS = (2, 5, 10)  # seconds before each retry of a transient failure
 TRANSIENT_HTTP = {408, 429, 500, 502, 503, 504}
 # Models that reason before answering unless told not to. Reasoning only slows
@@ -32,6 +33,10 @@ class LLMError(RuntimeError):
 class Message:
     role: str
     content: str
+
+
+def _warn(message: str) -> None:
+    print(message, file=sys.stderr, flush=True)
 
 
 def _post(settings: Settings, body: bytes) -> dict:
@@ -72,11 +77,19 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
                     "Set LLM_MODEL to a current model from the Workers AI catalog."
                 ) from error
             if error.code in TRANSIENT_HTTP and attempt < attempts - 1:
+                _warn(
+                    f"  Workers AI HTTP {error.code}; retry {attempt + 1}/{attempts - 1} "
+                    f"in {RETRY_DELAYS[attempt]}s"
+                )
                 time.sleep(RETRY_DELAYS[attempt])
                 continue
             raise LLMError(f"Workers AI returned HTTP {error.code}") from error
         except (TimeoutError, urllib.error.URLError, ConnectionError) as error:
             if attempt < attempts - 1:
+                _warn(
+                    f"  Workers AI request failed ({error!r}); retry {attempt + 1}/"
+                    f"{attempts - 1} in {RETRY_DELAYS[attempt]}s"
+                )
                 time.sleep(RETRY_DELAYS[attempt])
                 continue
             raise LLMError(

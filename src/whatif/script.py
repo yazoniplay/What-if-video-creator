@@ -196,6 +196,7 @@ def generate_script(
     target_words = int(minutes * WORDS_PER_MINUTE)
     chapter_count = max(4, round(minutes * 1.2))
 
+    say(f"Planning outline ({chapter_count} chapters, ~{target_words} words)")
     title, chapters = _ask(
         settings,
         OUTLINE_PROMPT,
@@ -222,6 +223,7 @@ def generate_script(
 
     all_beats: list[Beat] = []
     for number, chapter in enumerate(chapters, start=1):
+        say(f"Writing chapter {number}/{len(chapters)}: {chapter['heading']}")
         previous = "\n".join(b.narration for b in all_beats[-3:]) or "(start of video)"
         user = (
             f"Video: What if {topic}?\n\nFull outline:\n{outline_text}\n\n"
