@@ -31,6 +31,7 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
       - name: Generate script
         run: whatif script "$TOPIC" --minutes "$MINUTES"
         env:
@@ -38,6 +39,7 @@ jobs:
           MINUTES: ${{ inputs.minutes }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
       - name: Generate Cartesia narration
         run: whatif voice output/script.json --out output/narration.wav
         env:
