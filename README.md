@@ -7,7 +7,7 @@ Generates animated "what if" explainer videos. Each run goes through four stages
 3. **Scenes**: beats are rendered as 2D scenes with role labels and word-highlighted captions.
 4. **Assembly**: FFmpeg joins audio and scenes into an MP4.
 
-Script generation now researches every chapter with Tavily, runs an independent factual review, and rewrites flagged chapters once. A second review blocks completion if concerns remain. Cartesia voice generation is implemented. Scene rendering and MP4 assembly are not implemented yet.
+Script generation researches each chapter with Tavily and asks the chapter-writing call to audit its claims against those sources before returning JSON. This removes the separate reviewer, rewrite, and second-review calls. A typical five-chapter run now uses six Groq calls total (one outline plus one per chapter), with at most one extra call per stage if output fails validation. Groq transient retries are capped at two retries with longer waits to avoid request bursts. This is a lower-cost self-check, not an independent fact-check; important claims should still be reviewed. Cartesia voice generation is implemented. Scene rendering and MP4 assembly are not implemented yet.
 
 ## Secrets and settings
 
