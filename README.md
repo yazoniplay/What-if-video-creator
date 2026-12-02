@@ -2,8 +2,8 @@
 
 Generates animated "what if" explainer videos. Each run goes through four stages:
 
-1. **Script**: an LLM writes short beats as structured JSON (narration, emphasis words, characters per beat).
-2. **Voice**: Cartesia Sonic generates narration WAV audio and word-timestamp metadata.
+1. **Script**: an LLM writes short beats as structured JSON (narration, emphasis, characters, and optional girl/boy dialogue).
+2. **Voice**: Cartesia Sonic generates one WAV using narrator and character voices, with per-segment word timestamps.
 3. **Scenes**: beats are rendered as 2D scenes with role labels and word-highlighted captions.
 4. **Assembly**: FFmpeg joins audio and scenes into an MP4.
 
@@ -33,7 +33,14 @@ whatif script "What if the Roman Empire never fell?" --minutes 8
 whatif voice output/script.json --out output/narration.wav
 ```
 
-The voice command writes narration audio and a sibling `.timestamps.json` file containing the transcript, beat list, and Cartesia word timestamps. The configured voice is `a5136bf9-224c-4d76-b823-52bd5efcffcc`.
+The voice command writes one WAV in beat order: narrator narration followed by any dialogue for that beat. Its sibling `.timestamps.json` records each segment's beat, speaker, voice ID, text, and word timestamps.
+
+Voice assignments:
+- Narrator: `a5136bf9-224c-4d76-b823-52bd5efcffcc`
+- Girl dialogue: `db6b0ed5-d5d3-463d-ae85-518a07d3c2b4`
+- Boy dialogue: `b24f41fd-00a3-4cd8-992a-a0c9f13f3ef1`
+
+Override character voices with `CARTESIA_GIRL_VOICE_ID` and `CARTESIA_BOY_VOICE_ID` if needed.
 
 ## Layout
 
