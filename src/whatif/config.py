@@ -11,7 +11,7 @@ REQUIRED_KEYS = (
     "CARTESIA_API_KEY",
 )
 
-DEFAULT_LLM_MODEL = "@cf/nvidia/nemotron-3-120b-a12b"
+DEFAULT_LLM_MODEL = "@cf/zai-org/glm-4.7-flash"
 
 
 class ConfigError(RuntimeError):

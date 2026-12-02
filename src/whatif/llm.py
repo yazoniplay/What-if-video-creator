@@ -49,6 +49,11 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
+        if error.code == 410:
+            raise LLMError(
+                f"Model {settings.llm_model} has been retired (HTTP 410). "
+                "Set LLM_MODEL to a current model from the Workers AI catalog."
+            ) from error
         raise LLMError(f"Workers AI returned HTTP {error.code}") from error
     except (urllib.error.URLError, json.JSONDecodeError) as error:
         raise LLMError(f"Workers AI request failed: {error}") from error
@@ -58,6 +63,12 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
 
     result = payload.get("result") or {}
     text = result.get("response")
+    if not isinstance(text, str):
+        # OpenAI-style shape used by some newer models.
+        try:
+            text = result["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            text = None
     if not isinstance(text, str) or not text.strip():
         raise LLMError("Workers AI response had no text in result.response")
     return text
