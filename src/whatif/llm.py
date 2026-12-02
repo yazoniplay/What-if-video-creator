@@ -22,6 +22,7 @@ TIMEOUT_SECONDS = 120
 # Seconds to wait before each retry when the server gives no Retry-After.
 RETRY_DELAYS = (2, 5, 10, 20, 30)
 MAX_RETRY_WAIT = 90
+USER_AGENT = "what-if-video-creator/0.1 (+https://github.com/yazoniplay/What-if-video-creator)"
 TRANSIENT_HTTP = {408, 429, 500, 502, 503, 504}
 
 
@@ -42,12 +43,19 @@ def _warn(message: str) -> None:
 def _api_error_message(error: urllib.error.HTTPError) -> str:
     """Best-effort extraction of the API's own error text (never the request)."""
     try:
-        body = json.loads(error.read().decode("utf-8", errors="replace"))
-        detail = body.get("error", {})
-        message = detail.get("message") if isinstance(detail, dict) else None
-        return message.strip()[:300] if isinstance(message, str) else ""
-    except (ValueError, AttributeError, OSError):
+        raw = error.read().decode("utf-8", errors="replace").strip()
+    except (AttributeError, OSError):
         return ""
+    try:
+        detail = json.loads(raw).get("error", {})
+        message = detail.get("message") if isinstance(detail, dict) else None
+        if isinstance(message, str):
+            return message.strip()[:300]
+    except (ValueError, AttributeError):
+        pass
+    # Not Groq's JSON error shape (e.g. a Cloudflare block page): show a short
+    # plain-text snippet so the cause is visible in the log.
+    return " ".join(raw.split())[:200]
 
 
 def _retry_wait(error: urllib.error.HTTPError | None, attempt: int) -> float:
@@ -69,6 +77,9 @@ def _post(settings: Settings, body: bytes) -> dict:
         headers={
             "Authorization": f"Bearer {settings.groq_api_key}",
             "Content-Type": "application/json",
+            # Groq sits behind Cloudflare, which rejects urllib's default
+            # "Python-urllib" user agent with HTTP 403 (error code 1010).
+            "User-Agent": USER_AGENT,
         },
     )
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
