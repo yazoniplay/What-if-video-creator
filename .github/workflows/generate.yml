@@ -12,6 +12,11 @@ on:
         required: true
         default: "8"
         type: string
+      generate_voice:
+        description: "Generate Cartesia audio (requires enough Cartesia credits)"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -41,6 +46,7 @@ jobs:
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
       - name: Generate Cartesia narration
+        if: inputs.generate_voice
         run: whatif voice output/script.json --out output/narration.wav
         env:
           # Settings currently validates both provider keys on CLI startup.
