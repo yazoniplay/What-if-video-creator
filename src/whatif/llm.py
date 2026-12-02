@@ -20,8 +20,8 @@ from whatif.config import Settings
 API_URL = "https://api.groq.com/openai/v1/chat/completions"
 TIMEOUT_SECONDS = 120
 # Seconds to wait before each retry when the server gives no Retry-After.
-RETRY_DELAYS = (2, 5, 10, 20, 30)
-MAX_RETRY_WAIT = 90
+RETRY_DELAYS = (15, 45)
+MAX_RETRY_WAIT = 180
 USER_AGENT = "what-if-video-creator/0.1 (+https://github.com/yazoniplay/What-if-video-creator)"
 TRANSIENT_HTTP = {408, 429, 500, 502, 503, 504}
 
@@ -94,6 +94,7 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
         }
     ).encode("utf-8")
 
+    # Keep retries bounded: repeated requests during a rate-limit window make it worse.
     attempts = len(RETRY_DELAYS) + 1
     for attempt in range(attempts):
         try:
