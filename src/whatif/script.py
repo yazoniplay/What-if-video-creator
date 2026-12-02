@@ -51,7 +51,8 @@ Return ONLY a JSON object, no prose and no code fences:
       "narration": string,        // spoken line
       "emphasis": [string],       // 1-2 words copied EXACTLY from this narration
       "setting": string,          // where the scene happens, e.g. "hospital room"
-      "characters": [string]      // role labels shown on screen, e.g. "MOTHER"
+      "characters": [string],     // visible character labels, e.g. "MOTHER"
+      "dialogue": [{"speaker": "girl|boy", "text": string}] // optional spoken lines
     }
   ]
 }
@@ -61,6 +62,10 @@ Rules:
 - Use supplied research as the factual basis. Do not invent statistics, outcomes, quotations, or details.
 - Distinguish demonstrated human evidence from animal studies, proposals, and theoretical possibilities.
 - Preserve uncertainty and disagreement; never turn correlation into causation or mixed evidence into proof.
+- Dialogue is optional; include it only when a character is visibly speaking or a short exchange improves the scene.
+- Each dialogue item has speaker exactly "girl" or "boy" and a concise natural spoken line in text.
+- The speaker value selects the voice, not the character's name. Use girl for a female character voice and boy for a male character voice.
+- Keep dialogue concise, distinct from narration, and consistent with the scene. Do not force dialogue into every beat.
 - Never contradict the outline or earlier lines.
 - Do not repeat points made in earlier chapters. No filler such as "imagine" or
   "ultimately"; do not wrap up the video unless this is the final chapter.""" % MAX_BEAT_WORDS
@@ -85,6 +90,7 @@ class Beat:
     emphasis: list[str]
     setting: str
     characters: list[str]
+    dialogue: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -132,12 +138,27 @@ def parse_beats(raw_beats: object) -> list[Beat]:
         setting = raw.get("setting")
         emphasis = raw.get("emphasis", [])
         characters = raw.get("characters", [])
+        dialogue = raw.get("dialogue", [])
         if not isinstance(narration, str) or not narration.strip():
             raise ScriptError(f"Beat {index} has no narration")
         if not isinstance(setting, str) or not setting.strip():
             raise ScriptError(f"Beat {index} has no setting")
         if not isinstance(emphasis, list) or not isinstance(characters, list):
             raise ScriptError(f"Beat {index} emphasis and characters must be lists")
+        if not isinstance(dialogue, list):
+            raise ScriptError(f"Beat {index} dialogue must be a list")
+        clean_dialogue: list[dict[str, str]] = []
+        for line_no, line in enumerate(dialogue, start=1):
+            if not isinstance(line, dict):
+                raise ScriptError(f"Beat {index} dialogue line {line_no} must be an object")
+            speaker, spoken_text = line.get("speaker"), line.get("text")
+            if speaker not in {"girl", "boy"}:
+                raise ScriptError(f"Beat {index} dialogue line {line_no} speaker must be 'girl' or 'boy'")
+            if not isinstance(spoken_text, str) or not spoken_text.strip():
+                raise ScriptError(f"Beat {index} dialogue line {line_no} needs non-empty text")
+            if len(spoken_text.split()) > 35:
+                raise ScriptError(f"Beat {index} dialogue line {line_no} is too long (max 35 words)")
+            clean_dialogue.append({"speaker": speaker, "text": spoken_text.strip()})
         if not all(isinstance(x, str) for x in emphasis + characters):
             raise ScriptError(f"Beat {index} has non-string emphasis or characters")
         if len(narration.split()) > MAX_BEAT_WORDS:
@@ -152,7 +173,7 @@ def parse_beats(raw_beats: object) -> list[Beat]:
             for word in emphasis
             if _normalize(word) and f" {_normalize(word)} " in spoken
         ]
-        beats.append(Beat(narration.strip(), kept, setting.strip(), characters))
+        beats.append(Beat(narration.strip(), kept, setting.strip(), characters, clean_dialogue))
     return beats
 
 
