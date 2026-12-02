@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from whatif import llm
 from whatif.config import Settings
@@ -91,6 +91,7 @@ class Beat:
 class Script:
     title: str
     beats: list[Beat]
+    sources: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def word_count(self) -> int:
@@ -235,10 +236,12 @@ def generate_script(
         return beats
 
     all_beats: list[Beat] = []
+    all_sources: list[dict[str, str]] = []
     for number, chapter in enumerate(chapters, start=1):
         say(f"Researching chapter {number}/{len(chapters)}: {chapter['heading']}")
         sources = research.search(settings, f"{topic}: {chapter['heading']}. {chapter['summary']} Prioritize scientific reviews, government health agencies, universities, and primary research.")
         source_text = research.format_sources(sources)
+        all_sources.extend({"title": source.title, "url": source.url} for source in sources)
         say(f"Found {len(sources)} sources; drafting chapter")
         previous = "\n".join(b.narration for b in all_beats[-3:]) or "(start of video)"
         user = (
@@ -271,13 +274,13 @@ def generate_script(
                 raise ScriptError(f"Chapter {number} still has factual concerns after rewrite; refusing to finish script")
         all_beats.extend(chapter_beats)
         if checkpoint:
-            checkpoint(Script(title, list(all_beats)))
+            checkpoint(Script(title, list(all_beats), list(all_sources)))
         say(
             f"Chapter {number}/{len(chapters)} done "
             f"({sum(len(b.narration.split()) for b in all_beats)} words so far)"
         )
 
-    script = Script(title, all_beats)
+    script = Script(title, all_beats, all_sources)
     if script.word_count < target_words * TOTAL_MIN_RATIO:
         raise ScriptError(
             f"Script has {script.word_count} words (~{script.estimated_minutes:.1f} min), "
