@@ -46,7 +46,6 @@ jobs:
           # Settings currently validates both provider keys on CLI startup.
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
-          CARTESIA_VOICE_ID: a5136bf9-224c-4d76-b823-52bd5efcffcc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
