@@ -8,6 +8,7 @@ runtime dependencies for this stage.
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -15,7 +16,12 @@ from dataclasses import dataclass
 from whatif.config import Settings
 
 API_BASE = "https://api.cloudflare.com/client/v4"
-TIMEOUT_SECONDS = 120
+TIMEOUT_SECONDS = 300
+RETRY_DELAYS = (2, 5, 10)  # seconds before each retry of a transient failure
+TRANSIENT_HTTP = {429, 500, 502, 503, 504}
+# Models that reason before answering unless told not to. Reasoning only slows
+# JSON generation down, so it is switched off for them.
+THINKING_TOGGLE_MODELS = {"@cf/zai-org/glm-4.7-flash"}
 
 
 class LLMError(RuntimeError):
@@ -28,14 +34,11 @@ class Message:
     content: str
 
 
-def run_model(settings: Settings, messages: list[Message]) -> str:
+def _post(settings: Settings, body: bytes) -> dict:
     url = (
         f"{API_BASE}/accounts/{settings.cloudflare_account_id}"
         f"/ai/run/{settings.llm_model}"
     )
-    body = json.dumps(
-        {"messages": [{"role": m.role, "content": m.content} for m in messages]}
-    ).encode("utf-8")
     request = urllib.request.Request(
         url,
         data=body,
@@ -45,23 +48,47 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
             "Content-Type": "application/json",
         },
     )
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        if error.code == 410:
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def run_model(settings: Settings, messages: list[Message]) -> str:
+    payload: dict = {
+        "messages": [{"role": m.role, "content": m.content} for m in messages]
+    }
+    if settings.llm_model in THINKING_TOGGLE_MODELS:
+        payload["enable_thinking"] = False
+    body = json.dumps(payload).encode("utf-8")
+
+    attempts = len(RETRY_DELAYS) + 1
+    for attempt in range(attempts):
+        try:
+            result_payload = _post(settings, body)
+            break
+        except urllib.error.HTTPError as error:
+            if error.code == 410:
+                raise LLMError(
+                    f"Model {settings.llm_model} has been retired (HTTP 410). "
+                    "Set LLM_MODEL to a current model from the Workers AI catalog."
+                ) from error
+            if error.code in TRANSIENT_HTTP and attempt < attempts - 1:
+                time.sleep(RETRY_DELAYS[attempt])
+                continue
+            raise LLMError(f"Workers AI returned HTTP {error.code}") from error
+        except (TimeoutError, urllib.error.URLError, ConnectionError) as error:
+            if attempt < attempts - 1:
+                time.sleep(RETRY_DELAYS[attempt])
+                continue
             raise LLMError(
-                f"Model {settings.llm_model} has been retired (HTTP 410). "
-                "Set LLM_MODEL to a current model from the Workers AI catalog."
+                f"Workers AI request failed after {attempts} attempts: {error!r}"
             ) from error
-        raise LLMError(f"Workers AI returned HTTP {error.code}") from error
-    except (urllib.error.URLError, json.JSONDecodeError) as error:
-        raise LLMError(f"Workers AI request failed: {error}") from error
+        except json.JSONDecodeError as error:
+            raise LLMError(f"Workers AI returned invalid JSON: {error}") from error
 
-    if not payload.get("success", False):
-        raise LLMError(f"Workers AI reported failure: {payload.get('errors')}")
+    if not result_payload.get("success", False):
+        raise LLMError(f"Workers AI reported failure: {result_payload.get('errors')}")
 
-    result = payload.get("result") or {}
+    result = result_payload.get("result") or {}
     text = result.get("response")
     if not isinstance(text, str):
         # OpenAI-style shape used by some newer models.

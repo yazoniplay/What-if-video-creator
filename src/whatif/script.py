@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from whatif import llm
@@ -175,10 +176,15 @@ def _ask(settings: Settings, system: str, user: str, parse, retries: int = 2):
 
 
 def generate_script(
-    settings: Settings, topic: str, minutes: float = 8.0, retries: int = 2
+    settings: Settings,
+    topic: str,
+    minutes: float = 8.0,
+    retries: int = 2,
+    log: Callable[[str], None] | None = None,
 ) -> Script:
     if minutes < MIN_MINUTES:
         raise ScriptError(f"minutes must be at least {MIN_MINUTES:g}")
+    say = log or (lambda _message: None)
     target_words = int(minutes * WORDS_PER_MINUTE)
     chapter_count = max(4, round(minutes * 1.2))
 
@@ -189,6 +195,7 @@ def generate_script(
         parse_outline,
         retries,
     )
+    say(f"Outline ready: {len(chapters)} chapters, target {target_words} words")
     outline_text = "\n".join(
         f"{i}. {c['heading']}: {c['summary']}" for i, c in enumerate(chapters, 1)
     )
@@ -216,6 +223,10 @@ def generate_script(
             f"Target: about {chapter_words} words of narration in total."
         )
         all_beats.extend(_ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries))
+        say(
+            f"Chapter {number}/{len(chapters)} done "
+            f"({sum(len(b.narration.split()) for b in all_beats)} words so far)"
+        )
 
     script = Script(title, all_beats)
     if script.word_count < target_words * TOTAL_MIN_RATIO:

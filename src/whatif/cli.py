@@ -47,7 +47,9 @@ def _script(args: list[str]) -> int:
         return 2
     try:
         settings = load_settings()
-        result = script.generate_script(settings, topic, minutes)
+        result = script.generate_script(
+            settings, topic, minutes, log=lambda m: print(m, file=sys.stderr, flush=True)
+        )
     except (ConfigError, llm.LLMError, script.ScriptError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
