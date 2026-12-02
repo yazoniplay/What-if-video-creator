@@ -1,0 +1,39 @@
+name: Generate script
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Finish the sentence: "What if ..."'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Check configuration
+        run: whatif check
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
+      - name: Generate script
+        run: whatif script "$TOPIC"
+        env:
+          TOPIC: ${{ inputs.topic }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: script
+          path: output/script.json
