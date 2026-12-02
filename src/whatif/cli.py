@@ -10,7 +10,7 @@ from pathlib import Path
 from whatif import llm, script
 from whatif.config import ConfigError, load_settings
 
-USAGE = 'Usage: whatif check | whatif script "<topic>" [--out FILE]'
+USAGE = 'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE]'
 
 
 def _check() -> int:
@@ -23,22 +23,31 @@ def _check() -> int:
     return 0
 
 
+def _take_option(args: list[str], name: str) -> tuple[str | None, list[str]]:
+    if name not in args:
+        return None, args
+    index = args.index(name)
+    if index + 1 >= len(args):
+        raise ValueError(f"{name} needs a value")
+    return args[index + 1], args[:index] + args[index + 2 :]
+
+
 def _script(args: list[str]) -> int:
-    out = Path("output/script.json")
-    if "--out" in args:
-        index = args.index("--out")
-        if index + 1 >= len(args):
-            print(USAGE, file=sys.stderr)
-            return 2
-        out = Path(args[index + 1])
-        args = args[:index] + args[index + 2 :]
+    try:
+        out_value, args = _take_option(args, "--out")
+        minutes_value, args = _take_option(args, "--minutes")
+        minutes = float(minutes_value) if minutes_value else 8.0
+    except ValueError as error:
+        print(f"{error}\n{USAGE}", file=sys.stderr)
+        return 2
+    out = Path(out_value or "output/script.json")
     topic = " ".join(args).strip()
     if not topic:
         print(USAGE, file=sys.stderr)
         return 2
     try:
         settings = load_settings()
-        result = script.generate_script(settings, topic)
+        result = script.generate_script(settings, topic, minutes)
     except (ConfigError, llm.LLMError, script.ScriptError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
@@ -47,7 +56,10 @@ def _script(args: list[str]) -> int:
         json.dumps(dataclasses.asdict(result), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    print(f"Wrote {len(result.beats)} beats to {out}")
+    print(
+        f"Wrote {len(result.beats)} beats, {result.word_count} words "
+        f"(~{result.estimated_minutes:.1f} min at {script.WORDS_PER_MINUTE} wpm) to {out}"
+    )
     return 0
 
 
