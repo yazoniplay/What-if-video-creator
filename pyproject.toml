@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "whatif"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["cartesia>=4.0.0"]
 
 [project.scripts]
 whatif = "whatif.cli:main"
