@@ -15,10 +15,9 @@ API keys are read from environment variables. In CI they come from GitHub Action
 
 | Variable | Used by |
 |---|---|
-| `CLOUDFLARE_ACCOUNT_ID` | script generation (Workers AI) |
-| `CLOUDFLARE_API_TOKEN` | script generation (Workers AI token with read access) |
+| `GROQ_API_KEY` | script generation (Groq) |
 | `CARTESIA_API_KEY` | narration (Cartesia TTS, with word timestamps) |
-| `LLM_MODEL` | optional Workers AI model ID (`@cf/...`) |
+| `LLM_MODEL` | optional Groq model ID, default `openai/gpt-oss-120b` |
 
 ## Local run
 

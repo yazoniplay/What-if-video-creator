@@ -5,13 +5,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-REQUIRED_KEYS = (
-    "CLOUDFLARE_ACCOUNT_ID",
-    "CLOUDFLARE_API_TOKEN",
-    "CARTESIA_API_KEY",
-)
+REQUIRED_KEYS = ("GROQ_API_KEY", "CARTESIA_API_KEY")
 
-DEFAULT_LLM_MODEL = "@cf/zai-org/glm-4.7-flash"
+# Groq's recommended replacement for the deprecated Llama 3.3 70B Versatile.
+DEFAULT_LLM_MODEL = "openai/gpt-oss-120b"
 
 
 class ConfigError(RuntimeError):
@@ -20,8 +17,7 @@ class ConfigError(RuntimeError):
 
 @dataclass(frozen=True)
 class Settings:
-    cloudflare_account_id: str
-    cloudflare_api_token: str
+    groq_api_key: str
     cartesia_api_key: str
     llm_model: str
 
@@ -34,8 +30,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
             "Missing required environment variables: " + ", ".join(missing)
         )
     return Settings(
-        cloudflare_account_id=source["CLOUDFLARE_ACCOUNT_ID"].strip(),
-        cloudflare_api_token=source["CLOUDFLARE_API_TOKEN"].strip(),
+        groq_api_key=source["GROQ_API_KEY"].strip(),
         cartesia_api_key=source["CARTESIA_API_KEY"].strip(),
         llm_model=source.get("LLM_MODEL", "").strip() or DEFAULT_LLM_MODEL,
     )
