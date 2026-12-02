@@ -1,4 +1,4 @@
-name: Generate script
+name: Generate script and narration
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  script:
+  generate:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -38,9 +38,14 @@ jobs:
           MINUTES: ${{ inputs.minutes }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
+      - name: Generate Cartesia narration
+        run: whatif voice output/script.json --out output/narration.wav
+        env:
+          CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
+          CARTESIA_VOICE_ID: a5136bf9-224c-4d76-b823-52bd5efcffcc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: script
+          name: what-if-script-and-voice
           path: output/
           if-no-files-found: ignore
