@@ -102,6 +102,11 @@ def _extract_json(text: str) -> dict:
         raise ScriptError(f"Model output was not valid JSON: {error}") from error
 
 
+def _normalize(text: str) -> str:
+    """Lowercase and strip punctuation so phrases compare by their words."""
+    return " ".join(re.sub(r"[^\w']+", " ", text.lower()).split())
+
+
 def parse_beats(raw_beats: object) -> list[Beat]:
     if not isinstance(raw_beats, list) or not raw_beats:
         raise ScriptError("Chapter has no beats")
@@ -125,13 +130,15 @@ def parse_beats(raw_beats: object) -> list[Beat]:
             raise ScriptError(
                 f"Beat {index} narration is longer than {MAX_BEAT_WORDS} words"
             )
-        spoken = narration.lower()
-        for word in emphasis:
-            if word.strip().lower() not in spoken:
-                raise ScriptError(
-                    f"Beat {index} emphasis {word!r} does not appear in its narration"
-                )
-        beats.append(Beat(narration.strip(), emphasis, setting.strip(), characters))
+        # Emphasis only picks which words get highlighted in captions. A phrase the
+        # model got slightly wrong is dropped rather than failing the whole script.
+        spoken = f" {_normalize(narration)} "
+        kept = [
+            word.strip()
+            for word in emphasis
+            if _normalize(word) and f" {_normalize(word)} " in spoken
+        ]
+        beats.append(Beat(narration.strip(), kept, setting.strip(), characters))
     return beats
 
 
