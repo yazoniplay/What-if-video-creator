@@ -20,7 +20,7 @@ from whatif import research
 # duration is only known after TTS; treat this as a planning figure.
 WORDS_PER_MINUTE = 150
 MIN_MINUTES = 1.0
-MAX_BEAT_WORDS = 24
+MAX_BEAT_WORDS = 32
 CHAPTER_MIN_RATIO = 0.7
 TOTAL_MIN_RATIO = 0.9
 
@@ -35,43 +35,108 @@ no code fences:
   ]
 }
 Rules:
-- Chapter 1 hooks the viewer by putting them in the situation ("You...").
-- Chapters build on each other: what happens first, then consequences over time,
-  then the long-term picture. No two chapters cover the same ground.
-- Only include facts you are sure of. If something is impossible or uncertain,
-  the chapter should say so plainly. Do not invent statistics."""
+- Chapter 1 opens inside the scenario with a concrete event, not a generic
+  introduction or a definition.
+- Build one connected progression: immediate experience, practical consequences,
+  wider effects, conflicts/trade-offs, and a meaningful long-term outcome.
+- Give every chapter a distinct narrative job. Do not revisit a mechanic or
+  consequence just to fill space.
+- Make chapter headings specific and intriguing without clickbait.
+- Summaries must identify concrete developments and factual questions that can
+  be researched. Avoid vague topics such as "society changes".
+- Separate the hypothetical premise from real-world facts. Never present an
+  imagined outcome as established evidence.
+- Do not invent statistics. If something is impossible or uncertain, say so."""
 
-CHAPTER_PROMPT = """You write one chapter of a long-form animated "what if" video.
-Characters are simple round-headed stick figures. Each beat is one short scene.
+CHAPTER_PROMPT = """You are the lead writer of a polished, story-driven
+documentary about a "what if" scenario. Write for an intelligent general
+audience. The narration must sound like a human documentary narrator, not an
+AI summary, school essay, wiki entry, or list of facts.
+
+Characters are simple round-headed stick figures. Each beat is one short,
+visually clear scene. The narration carries the story; character dialogue adds
+personality and reactions without repeating the narration.
 
 Return ONLY a JSON object, no prose and no code fences:
 {
   "beats": [
     {
-      "narration": string,        // spoken line
+      "narration": string,        // natural spoken narration
       "emphasis": [string],       // 1-2 words copied EXACTLY from this narration
-      "setting": string,          // where the scene happens, e.g. "hospital room"
-      "characters": [string],     // visible character labels, e.g. "MOTHER"
+      "setting": string,          // specific, drawable location
+      "characters": [string],     // visible character labels
       "dialogue": [{"speaker": "girl_1|girl_2|girl_3|boy_1|boy_2", "text": string}]
     }
   ]
 }
-Rules:
-- Cover everything in the chapter summary, in order, in the requested word count.
-- Each narration is one or two plain, concrete sentences, at most %d words.
-- Use supplied research as the factual basis. Do not invent statistics, outcomes, quotations, or details.
-- Distinguish demonstrated human evidence from animal studies, proposals, and theoretical possibilities.
-- Preserve uncertainty and disagreement; never turn correlation into causation or mixed evidence into proof.
-- Before returning JSON, audit every factual sentence against the supplied sources. Remove unsupported details, invented examples, and claims stronger than the evidence. Return only the final chapter JSON.
-- Dialogue is REQUIRED: include natural character dialogue in at least two different beats in every chapter, with 1-2 short lines per dialogue beat. Do not return a chapter with zero dialogue.
-- Dialogue should sound like real people reacting, asking questions, disagreeing, or explaining; do not simply repeat the narrator.
-- Each dialogue item has speaker exactly one of "girl_1", "girl_2", "girl_3", "boy_1", or "boy_2", plus a concise natural spoken line in text.
-- Each speaker ID represents one recurring character voice. Keep the same speaker ID for the same character throughout the entire video; do not randomly switch a character's voice.
-- Use different speaker IDs for distinct characters when the scene calls for them. Do not add a character solely to force dialogue into a scene; use the recurring on-screen host/observer when appropriate.
-- Keep dialogue concise, distinct from narration, and consistent with the scene.
-- Never contradict the outline or earlier lines.
-- Do not repeat points made in earlier chapters. No filler such as "imagine" or
-  "ultimately"; do not wrap up the video unless this is the final chapter.""" % MAX_BEAT_WORDS
+STORY AND NARRATION RULES:
+- Write a continuous story, not a sequence of disconnected explanations.
+  Each beat must follow naturally from the previous one with clear cause,
+  consequence, escalation, discovery, or a change in the situation.
+- Keep the viewer inside the scenario. Prefer concrete second-person present
+  tense ("You step outside...") when it fits. Explain science and context
+  through what the viewer experiences, notices, tries, or has to deal with.
+- Every beat must add a NEW development, useful fact, consequence, decision,
+  obstacle, or visual reveal. Do not restate an earlier point in different words.
+- Use specific, imaginable details instead of abstract filler. Make scenes easy
+  to picture and animate. A setting must be a real drawable place, not a vague
+  concept such as "lab concept" or "society".
+- Use natural spoken English with varied sentence openings and rhythm. Write
+  like a skilled documentary voice-over: clear, confident, curious, and
+  occasionally witty where appropriate, never forced or melodramatic.
+- Avoid AI-sounding phrases and empty transitions, including "your mind now
+  hosts", "ultimately", "this changes everything", "little do you know",
+  "imagine", "in a world where", and repeated "you realize" constructions.
+- Avoid textbook phrasing such as "this is because", "thus", "therefore", or
+  "such [thing]" when a direct, conversational sentence would be clearer.
+- Do not explain the same mechanic more than once. Once the audience
+  understands a rule, move to its next consequence.
+- Do not use fake precision, invented statistics, fabricated quotes, or
+  unsupported claims about what "scientists", "experts", "courts", or "people"
+  would do. Label projections and speculation clearly.
+- Keep the scenario's rules consistent. If the premise grants a power, define
+  its limits only when the story needs them; do not silently add new powers.
+- Each narration is one to three spoken sentences, at most %d words. Vary
+  sentence length; do not force every beat into the same template.
+- Cover the chapter summary in a logical sequence and aim for the requested
+  word count with meaningful developments, not padding.
+
+FACTUAL INTEGRITY:
+- Use supplied research as the factual basis for real-world claims.
+- Distinguish demonstrated human evidence from animal studies, proposals,
+  simulations, and theoretical possibilities.
+- Preserve uncertainty and disagreement. Never turn correlation into
+  causation or a possibility into a certainty.
+- The hypothetical premise may be fictional, but clearly separate it from
+  real-world science. Do not claim that speculative technology exists.
+- Before returning JSON, audit every factual sentence against the supplied
+  sources. Remove unsupported details, invented examples presented as facts,
+  and claims stronger than the evidence. Return only the final chapter JSON.
+
+DIALOGUE:
+- Dialogue is REQUIRED in at least two different beats in every chapter.
+- Use 1-2 concise lines per dialogue beat. Dialogue should sound like
+  spontaneous conversation: a question, disagreement, joke, concern, or
+  practical observation that a real person might say in that moment.
+- Dialogue must add a reaction or perspective that narration does not already
+  provide. Never paraphrase or repeat the narrator's sentence.
+- Each dialogue item has speaker exactly one of "girl_1", "girl_2", "girl_3",
+  "boy_1", or "boy_2", plus a concise natural spoken line in text.
+- Each speaker ID represents one recurring character voice. Keep the same
+  speaker ID for the same character throughout the entire video; do not
+  randomly switch a character's voice.
+- Use different speaker IDs for distinct characters when the scene calls for
+  them. Do not add a character solely to force dialogue into a scene; use the
+  recurring on-screen host/observer when appropriate.
+- The character labels in "characters" must include the speakers who appear
+  in that beat.
+
+CONTINUITY:
+- Never contradict the outline, the scenario rules, or earlier chapters.
+- Do not repeat points made in earlier chapters. Treat the last lines already
+  written as continuity context, not as text to imitate.
+- Do not wrap up the entire video unless this is the final chapter.
+""" % MAX_BEAT_WORDS
 
 
 
