@@ -8,7 +8,7 @@ import math
 import sys
 from pathlib import Path
 
-from whatif import llm, script, voice
+from whatif import llm, research, script, voice
 from whatif.config import ConfigError, load_settings
 
 USAGE = (
@@ -60,7 +60,7 @@ def _script(args: list[str]) -> int:
     try:
         settings = load_settings()
         result = script.generate_script(settings, topic, minutes, log=lambda m: print(m, file=sys.stderr, flush=True), checkpoint=save_partial)
-    except (ConfigError, llm.LLMError, script.ScriptError) as error:
+    except (ConfigError, llm.LLMError, script.ScriptError, research.ResearchError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
