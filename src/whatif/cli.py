@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import sys
 from pathlib import Path
 
-from whatif import llm, script
+from whatif import llm, script, voice
 from whatif.config import ConfigError, load_settings
 
-USAGE = 'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE]'
+USAGE = (
+    'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE] '
+    '| whatif voice SCRIPT.json [--out FILE]'
+)
 
 
 def _check() -> int:
@@ -37,6 +41,8 @@ def _script(args: list[str]) -> int:
         out_value, args = _take_option(args, "--out")
         minutes_value, args = _take_option(args, "--minutes")
         minutes = float(minutes_value) if minutes_value else 8.0
+        if not math.isfinite(minutes):
+            raise ValueError("--minutes must be a finite number")
     except ValueError as error:
         print(f"{error}\n{USAGE}", file=sys.stderr)
         return 2
@@ -45,36 +51,41 @@ def _script(args: list[str]) -> int:
 
     def save_partial(progress: script.Script) -> None:
         partial.parent.mkdir(parents=True, exist_ok=True)
-        partial.write_text(
-            json.dumps(dataclasses.asdict(progress), indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
+        partial.write_text(json.dumps(dataclasses.asdict(progress), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
     topic = " ".join(args).strip()
     if not topic:
         print(USAGE, file=sys.stderr)
         return 2
     try:
         settings = load_settings()
-        result = script.generate_script(
-            settings,
-            topic,
-            minutes,
-            log=lambda m: print(m, file=sys.stderr, flush=True),
-            checkpoint=save_partial,
-        )
+        result = script.generate_script(settings, topic, minutes, log=lambda m: print(m, file=sys.stderr, flush=True), checkpoint=save_partial)
     except (ConfigError, llm.LLMError, script.ScriptError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
     partial.unlink(missing_ok=True)
-    out.write_text(
-        json.dumps(dataclasses.asdict(result), indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    print(
-        f"Wrote {len(result.beats)} beats, {result.word_count} words "
-        f"(~{result.estimated_minutes:.1f} min at {script.WORDS_PER_MINUTE} wpm) to {out}"
-    )
+    out.write_text(json.dumps(dataclasses.asdict(result), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote {len(result.beats)} beats, {result.word_count} words (~{result.estimated_minutes:.1f} min at {script.WORDS_PER_MINUTE} wpm) to {out}")
+    return 0
+
+
+def _voice(args: list[str]) -> int:
+    try:
+        out_value, args = _take_option(args, "--out")
+    except ValueError as error:
+        print(f"{error}\n{USAGE}", file=sys.stderr)
+        return 2
+    if len(args) != 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    try:
+        settings = load_settings()
+        voice.generate_voice(settings, Path(args[0]), Path(out_value or "output/narration.wav"), log=lambda m: print(m, file=sys.stderr, flush=True))
+    except (ConfigError, voice.VoiceError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    print(f"Cartesia narration ready: {out_value or 'output/narration.wav'}")
     return 0
 
 
@@ -84,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         return _check()
     if args and args[0] == "script":
         return _script(args[1:])
+    if args and args[0] == "voice":
+        return _voice(args[1:])
     print(USAGE, file=sys.stderr)
     return 2
 
