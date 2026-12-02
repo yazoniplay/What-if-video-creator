@@ -66,33 +66,55 @@ def generate_voice(settings: Settings, script_path: Path, out_path: Path, log=No
     say = log or (lambda _message: None)
     word_count = sum(len(segment["text"].split()) for segment in segments)
     say(f"Generating {len(segments)} audio segments ({word_count} words) with narrator and character voices")
-    client = Cartesia(api_key=settings.cartesia_api_key)
+    primary_client = Cartesia(api_key=settings.cartesia_api_key)
+    secondary_client = (
+        Cartesia(api_key=settings.cartesia_api_key_secondary)
+        if settings.cartesia_api_key_secondary else None
+    )
+    active_client = primary_client
+    using_secondary = False
     audio_chunks: list[bytes] = []
     timestamp_segments: list[dict[str, Any]] = []
+
+    def synthesize(client: Cartesia, segment: dict[str, Any]) -> tuple[list[bytes], list[Any]]:
+        stream = client.tts.generate_sse(
+            model_id=settings.cartesia_model, transcript=segment["text"],
+            voice={"mode": "id", "id": segment["voice_id"]},
+            output_format={"container": "raw", "encoding": "pcm_s16le", "sample_rate": SAMPLE_RATE},
+            language="en", add_timestamps=True,
+        )
+        chunks: list[bytes] = []
+        timestamps: list[Any] = []
+        for event in stream:
+            if event.type == "chunk" and event.audio:
+                chunks.append(event.audio)
+            elif event.type == "timestamps" and event.word_timestamps:
+                timestamps.append(_plain(event.word_timestamps))
+            elif event.type == "error":
+                raise VoiceError(f"Cartesia: {event.title}: {event.message}")
+        if not chunks:
+            raise VoiceError(f"Cartesia returned no audio for beat {segment['beat']} ({segment['speaker']})")
+        return chunks, timestamps
+
     for position, segment in enumerate(segments, start=1):
         say(f"Audio {position}/{len(segments)}: {segment['speaker']} (beat {segment['beat']})")
         try:
-            stream = client.tts.generate_sse(
-                model_id=settings.cartesia_model, transcript=segment["text"],
-                voice={"mode": "id", "id": segment["voice_id"]},
-                output_format={"container": "raw", "encoding": "pcm_s16le", "sample_rate": SAMPLE_RATE},
-                language="en", add_timestamps=True,
-            )
-            chunks: list[bytes] = []
-            timestamps: list[Any] = []
-            for event in stream:
-                if event.type == "chunk" and event.audio:
-                    chunks.append(event.audio)
-                elif event.type == "timestamps" and event.word_timestamps:
-                    timestamps.append(_plain(event.word_timestamps))
-                elif event.type == "error":
-                    raise VoiceError(f"Cartesia: {event.title}: {event.message}")
-            if not chunks:
-                raise VoiceError(f"Cartesia returned no audio for beat {segment['beat']} ({segment['speaker']})")
-        except VoiceError:
-            raise
-        except Exception as error:
-            raise VoiceError(f"Cartesia failed on beat {segment['beat']} ({segment['speaker']}): {error}") from error
+            chunks, timestamps = synthesize(active_client, segment)
+        except Exception as primary_error:
+            if using_secondary or secondary_client is None:
+                raise VoiceError(
+                    f"Cartesia failed on beat {segment['beat']} ({segment['speaker']}): {primary_error}"
+                ) from primary_error
+            say(f"Primary Cartesia key failed on beat {segment['beat']}; switching to secondary key")
+            active_client = secondary_client
+            using_secondary = True
+            try:
+                chunks, timestamps = synthesize(active_client, segment)
+            except Exception as secondary_error:
+                raise VoiceError(
+                    f"Both Cartesia keys failed on beat {segment['beat']} ({segment['speaker']}). "
+                    f"Primary error: {primary_error}. Secondary error: {secondary_error}"
+                ) from secondary_error
         audio_chunks.extend(chunks)
         timestamp_segments.append({**segment, "word_timestamps": timestamps})
     out_path.parent.mkdir(parents=True, exist_ok=True)
