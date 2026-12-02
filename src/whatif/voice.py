@@ -46,13 +46,17 @@ def load_segments(script_path: Path, settings: Settings) -> list[dict[str, Any]]
         if not isinstance(dialogue, list):
             raise VoiceError(f"Beat {index} dialogue must be a list")
         for line_no, line in enumerate(dialogue, start=1):
-            if not isinstance(line, dict) or line.get("speaker") not in {"girl", "boy"}:
+            if not isinstance(line, dict) or line.get("speaker") not in {"girl_1", "girl_2", "girl_3", "boy_1", "boy_2"}:
                 raise VoiceError(f"Beat {index} dialogue line {line_no} has an invalid speaker")
             spoken_text = line.get("text")
             if not isinstance(spoken_text, str) or not spoken_text.strip():
                 raise VoiceError(f"Beat {index} dialogue line {line_no} has no text")
             speaker = line["speaker"]
-            voice_id = settings.girl_voice_id if speaker == "girl" else settings.boy_voice_id
+            voice_index = int(speaker.rsplit("_", 1)[1]) - 1
+            voices = settings.girl_voice_ids if speaker.startswith("girl_") else settings.boy_voice_ids
+            if voice_index >= len(voices):
+                raise VoiceError(f"No Cartesia voice configured for {speaker}")
+            voice_id = voices[voice_index]
             segments.append({"beat": index, "kind": "dialogue", "speaker": speaker,
                              "voice_id": voice_id, "text": spoken_text.strip()})
     return segments
