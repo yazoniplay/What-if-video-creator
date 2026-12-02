@@ -15,8 +15,10 @@ API keys are read from environment variables. In CI they come from GitHub Action
 
 | Variable | Used by |
 |---|---|
-| `LLM_API_KEY` | script generation |
+| `CLOUDFLARE_ACCOUNT_ID` | script generation (Workers AI) |
+| `CLOUDFLARE_API_TOKEN` | script generation (Workers AI token with read access) |
 | `CARTESIA_API_KEY` | narration (Cartesia TTS, with word timestamps) |
+| `LLM_MODEL` | optional Workers AI model ID (`@cf/...`) |
 
 ## Local run
 
