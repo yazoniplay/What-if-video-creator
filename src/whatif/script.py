@@ -18,13 +18,18 @@ Return ONLY a JSON object, no prose and no code fences, in this shape:
   "beats": [
     {
       "narration": string,        // 1-2 short spoken sentences
-      "emphasis": [string],       // 1-2 words from the narration to highlight
+      "emphasis": [string],       // 1-2 words copied EXACTLY from this beat's narration
       "setting": string,          // where the scene happens, e.g. "hospital room"
       "characters": [string]      // role labels shown on screen, e.g. "MOTHER"
     }
   ]
 }
-Use 6 to 10 beats. Be accurate; do not invent statistics."""
+Rules:
+- Use 6 to 10 beats. Open with a hook that puts the viewer in the situation ("You...").
+- Each narration is at most 18 words, plain and concrete. No filler like "imagine" or "ultimately".
+- Only state facts you are sure of. If something is uncertain or impossible, say so plainly.
+  Do not invent statistics, and do not contradict an earlier beat.
+- Keep "emphasis" words identical to words in that beat's narration."""
 
 
 class ScriptError(ValueError):
@@ -84,6 +89,12 @@ def parse_script(text: str) -> Script:
             isinstance(x, str) for x in characters
         ):
             raise ScriptError(f"Beat {index} has non-string emphasis or characters")
+        spoken = narration.lower()
+        for word in emphasis:
+            if word.strip().lower() not in spoken:
+                raise ScriptError(
+                    f"Beat {index} emphasis {word!r} does not appear in its narration"
+                )
         beats.append(Beat(narration.strip(), emphasis, setting.strip(), characters))
     return Script(title.strip(), beats)
 
