@@ -21,7 +21,7 @@ from whatif import research
 WORDS_PER_MINUTE = 150
 MIN_MINUTES = 1.0
 MAX_BEAT_WORDS = 24
-CHAPTER_MIN_RATIO = 0.8
+CHAPTER_MIN_RATIO = 0.7
 TOTAL_MIN_RATIO = 0.9
 
 OUTLINE_PROMPT = """You plan long-form animated "what if" explainer videos.
@@ -273,7 +273,10 @@ def generate_script(
             f"Write chapter {number} of {len(chapters)}: {chapter['heading']}.\n"
             f"Summary: {chapter['summary']}\n\n"
             f"Research sources (use only supported claims; URLs are source references):\n{source_text}\n\n"
-            f"Target: about {chapter_words} words of narration in total."
+            f"Target: about {chapter_words} words of narration in total.\n"
+            f"Hard minimum: {minimum} narration words. Do not stop early; add "
+            "additional distinct, source-supported beats until the chapter reaches "
+            "the target where the research allows. Never pad with repetition."
         )
         chapter_beats = _ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries)
         all_beats.extend(chapter_beats)
