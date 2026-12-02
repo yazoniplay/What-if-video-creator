@@ -20,6 +20,7 @@ class Settings:
     groq_api_key: str
     cartesia_api_key: str
     llm_model: str
+    tavily_api_key: str = ""
     cartesia_voice_id: str = DEFAULT_CARTESIA_VOICE_ID
     cartesia_model: str = DEFAULT_CARTESIA_MODEL
 
@@ -33,6 +34,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         groq_api_key=source["GROQ_API_KEY"].strip(),
         cartesia_api_key=source["CARTESIA_API_KEY"].strip(),
         llm_model=source.get("LLM_MODEL", "").strip() or DEFAULT_LLM_MODEL,
+        tavily_api_key=source.get("TAVILY_API_KEY", "").strip(),
         cartesia_voice_id=source.get("CARTESIA_VOICE_ID", "").strip() or DEFAULT_CARTESIA_VOICE_ID,
         cartesia_model=source.get("CARTESIA_MODEL", "").strip() or DEFAULT_CARTESIA_MODEL,
     )
