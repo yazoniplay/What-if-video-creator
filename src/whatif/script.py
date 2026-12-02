@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from whatif import llm
 from whatif.config import Settings
+from whatif import research
 
 # Estimated narration pace used to turn minutes into a word target. The real
 # duration is only known after TTS; treat this as a planning figure.
@@ -57,9 +58,21 @@ Return ONLY a JSON object, no prose and no code fences:
 Rules:
 - Cover everything in the chapter summary, in order, in the requested word count.
 - Each narration is one or two plain, concrete sentences, at most %d words.
-- Only state facts you are sure of. Never contradict the outline or earlier lines.
+- Use supplied research as the factual basis. Do not invent statistics, outcomes, quotations, or details.
+- Distinguish demonstrated human evidence from animal studies, proposals, and theoretical possibilities.
+- Preserve uncertainty and disagreement; never turn correlation into causation or mixed evidence into proof.
+- Never contradict the outline or earlier lines.
 - Do not repeat points made in earlier chapters. No filler such as "imagine" or
   "ultimately"; do not wrap up the video unless this is the final chapter.""" % MAX_BEAT_WORDS
+
+
+REVIEW_PROMPT = """You are a rigorous fact-checking editor for a science and health explainer.
+Compare every factual claim with the supplied research. Flag false, contradicted, unsupported,
+overconfident, misleading, or internally contradictory claims. Pay special attention to human
+versus animal evidence, what has actually been demonstrated in humans, causal claims, statistics,
+and invented examples. Return ONLY JSON:
+{"issues":[{"quote":"exact claim","problem":"why it is unsafe or unsupported","severity":"high|medium"}]}
+If there are no material issues, return {"issues":[]}."""
 
 
 class ScriptError(ValueError):
@@ -223,16 +236,40 @@ def generate_script(
 
     all_beats: list[Beat] = []
     for number, chapter in enumerate(chapters, start=1):
-        say(f"Writing chapter {number}/{len(chapters)}: {chapter['heading']}")
+        say(f"Researching chapter {number}/{len(chapters)}: {chapter['heading']}")
+        sources = research.search(settings, f"{topic}: {chapter['heading']}. {chapter['summary']} Prioritize scientific reviews, government health agencies, universities, and primary research.")
+        source_text = research.format_sources(sources)
+        say(f"Found {len(sources)} sources; drafting chapter")
         previous = "\n".join(b.narration for b in all_beats[-3:]) or "(start of video)"
         user = (
             f"Video: What if {topic}?\n\nFull outline:\n{outline_text}\n\n"
             f"Last lines already written:\n{previous}\n\n"
             f"Write chapter {number} of {len(chapters)}: {chapter['heading']}.\n"
-            f"Summary: {chapter['summary']}\n"
+            f"Summary: {chapter['summary']}\n\n"
+            f"Research sources (use only supported claims; URLs are source references):\n{source_text}\n\n"
             f"Target: about {chapter_words} words of narration in total."
         )
-        all_beats.extend(_ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries))
+        chapter_beats = _ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries)
+        say(f"Fact-checking chapter {number}/{len(chapters)}")
+        review_text = llm.run_model(settings, [
+            llm.Message("system", REVIEW_PROMPT),
+            llm.Message("user", "Chapter narration:\n" + "\n".join(b.narration for b in chapter_beats) + "\n\nResearch:\n" + source_text),
+        ])
+        issues = _extract_json(review_text).get("issues")
+        if not isinstance(issues, list):
+            raise ScriptError(f"Chapter {number} fact-check returned an invalid structure")
+        if issues:
+            say(f"Reviewer flagged {len(issues)} concern(s); rewriting chapter")
+            rewrite_user = user + "\n\nIndependent fact-check findings:\n" + json.dumps(issues, ensure_ascii=False) + "\nRewrite the full chapter. Remove or carefully qualify unsupported claims; do not defend them."
+            chapter_beats = _ask(settings, CHAPTER_PROMPT, rewrite_user, parse_chapter, retries)
+            final_text = llm.run_model(settings, [
+                llm.Message("system", REVIEW_PROMPT),
+                llm.Message("user", "Rewritten narration:\n" + "\n".join(b.narration for b in chapter_beats) + "\n\nResearch:\n" + source_text),
+            ])
+            remaining = _extract_json(final_text).get("issues")
+            if not isinstance(remaining, list) or remaining:
+                raise ScriptError(f"Chapter {number} still has factual concerns after rewrite; refusing to finish script")
+        all_beats.extend(chapter_beats)
         if checkpoint:
             checkpoint(Script(title, list(all_beats)))
         say(
