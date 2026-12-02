@@ -3,11 +3,11 @@
 Generates animated "what if" explainer videos. Each run goes through four stages:
 
 1. **Script**: an LLM writes short beats as structured JSON (narration, emphasis, characters, and required character dialogue with multiple girl/boy voices).
-2. **Voice**: Cartesia Sonic generates one WAV using narrator and character voices, with per-segment word timestamps.
+2. **Voice**: optionally, Cartesia Sonic generates one WAV using narrator and character voices, with per-segment word timestamps. This requires sufficient Cartesia credits for every narration and dialogue segment.
 3. **Scenes**: beats are rendered as 2D scenes with role labels and word-highlighted captions.
 4. **Assembly**: FFmpeg joins audio and scenes into an MP4.
 
-Script generation researches each chapter with Tavily and asks the chapter-writing call to audit its claims against those sources before returning JSON. This removes the separate reviewer, rewrite, and second-review calls. A typical five-chapter run now uses six Groq calls total (one outline plus one per chapter), with at most one extra call per stage if output fails validation. Groq transient retries are capped at two retries with longer waits to avoid request bursts. This is a lower-cost self-check, not an independent fact-check; important claims should still be reviewed. Cartesia voice generation is implemented. Scene rendering and MP4 assembly are not implemented yet.
+Script generation researches each chapter with Tavily and asks the chapter-writing call to audit its claims against those sources before returning JSON. This removes the separate reviewer, rewrite, and second-review calls. A typical five-chapter run now uses six Groq calls total (one outline plus one per chapter), with at most one extra call per stage if output fails validation. Groq transient retries are capped at two retries with longer waits to avoid request bursts. This is a lower-cost self-check, not an independent fact-check; important claims should still be reviewed. Cartesia voice generation is implemented but is an optional workflow step so a low-credit account does not invalidate a successfully generated script. Enable the workflow's **Generate Cartesia audio** input only when the Cartesia account has enough credits. Scene rendering and MP4 assembly are not implemented yet.
 
 ## Secrets and settings
 
