@@ -52,7 +52,7 @@ Return ONLY a JSON object, no prose and no code fences:
       "emphasis": [string],       // 1-2 words copied EXACTLY from this narration
       "setting": string,          // where the scene happens, e.g. "hospital room"
       "characters": [string],     // visible character labels, e.g. "MOTHER"
-      "dialogue": [{"speaker": "girl|boy", "text": string}] // optional spoken lines
+      "dialogue": [{"speaker": "girl_1|girl_2|girl_3|boy_1|boy_2", "text": string}]
     }
   ]
 }
@@ -63,10 +63,12 @@ Rules:
 - Distinguish demonstrated human evidence from animal studies, proposals, and theoretical possibilities.
 - Preserve uncertainty and disagreement; never turn correlation into causation or mixed evidence into proof.
 - Before returning JSON, audit every factual sentence against the supplied sources. Remove unsupported details, invented examples, and claims stronger than the evidence. Return only the final chapter JSON.
-- Dialogue is optional; include it only when a character is visibly speaking or a short exchange improves the scene.
-- Each dialogue item has speaker exactly "girl" or "boy" and a concise natural spoken line in text.
-- The speaker value selects the voice, not the character's name. Use girl for a female character voice and boy for a male character voice.
-- Keep dialogue concise, distinct from narration, and consistent with the scene. Do not force dialogue into every beat.
+- Dialogue is REQUIRED: include natural character dialogue in at least two different beats in every chapter, with 1-2 short lines per dialogue beat. Do not return a chapter with zero dialogue.
+- Dialogue should sound like real people reacting, asking questions, disagreeing, or explaining; do not simply repeat the narrator.
+- Each dialogue item has speaker exactly one of "girl_1", "girl_2", "girl_3", "boy_1", or "boy_2", plus a concise natural spoken line in text.
+- Each speaker ID represents one recurring character voice. Keep the same speaker ID for the same character throughout the entire video; do not randomly switch a character's voice.
+- Use different speaker IDs for distinct characters when the scene calls for them. Do not add a character solely to force dialogue into a scene; use the recurring on-screen host/observer when appropriate.
+- Keep dialogue concise, distinct from narration, and consistent with the scene.
 - Never contradict the outline or earlier lines.
 - Do not repeat points made in earlier chapters. No filler such as "imagine" or
   "ultimately"; do not wrap up the video unless this is the final chapter.""" % MAX_BEAT_WORDS
@@ -145,8 +147,8 @@ def parse_beats(raw_beats: object) -> list[Beat]:
             if not isinstance(line, dict):
                 raise ScriptError(f"Beat {index} dialogue line {line_no} must be an object")
             speaker, spoken_text = line.get("speaker"), line.get("text")
-            if speaker not in {"girl", "boy"}:
-                raise ScriptError(f"Beat {index} dialogue line {line_no} speaker must be 'girl' or 'boy'")
+            if speaker not in {"girl_1", "girl_2", "girl_3", "boy_1", "boy_2"}:
+                raise ScriptError(f"Beat {index} dialogue line {line_no} speaker must be girl_1, girl_2, girl_3, boy_1, or boy_2")
             if not isinstance(spoken_text, str) or not spoken_text.strip():
                 raise ScriptError(f"Beat {index} dialogue line {line_no} needs non-empty text")
             if len(spoken_text.split()) > 35:
@@ -243,6 +245,11 @@ def generate_script(
 
     def parse_chapter(text: str) -> list[Beat]:
         beats = parse_beats(_extract_json(text).get("beats"))
+        dialogue_beats = sum(bool(beat.dialogue) for beat in beats)
+        if dialogue_beats < 2:
+            raise ScriptError(
+                f"Chapter has dialogue in {dialogue_beats} beats; at least 2 different beats must contain character dialogue"
+            )
         words = sum(len(b.narration.split()) for b in beats)
         if words < minimum:
             raise ScriptError(
