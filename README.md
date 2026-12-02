@@ -2,7 +2,7 @@
 
 Generates animated "what if" explainer videos. Each run goes through four stages:
 
-1. **Script**: an LLM writes short beats as structured JSON (narration, emphasis, characters, and optional girl/boy dialogue).
+1. **Script**: an LLM writes short beats as structured JSON (narration, emphasis, characters, and required character dialogue with multiple girl/boy voices).
 2. **Voice**: Cartesia Sonic generates one WAV using narrator and character voices, with per-segment word timestamps.
 3. **Scenes**: beats are rendered as 2D scenes with role labels and word-highlighted captions.
 4. **Assembly**: FFmpeg joins audio and scenes into an MP4.
@@ -36,11 +36,14 @@ whatif voice output/script.json --out output/narration.wav
 The voice command writes one WAV in beat order: narrator narration followed by any dialogue for that beat. Its sibling `.timestamps.json` records each segment's beat, speaker, voice ID, text, and word timestamps.
 
 Voice assignments:
-- Narrator: `a5136bf9-224c-4d76-b823-52bd5efcffcc`
-- Girl dialogue: `db6b0ed5-d5d3-463d-ae85-518a07d3c2b4`
-- Boy dialogue: `b24f41fd-00a3-4cd8-992a-a0c9f13f3ef1`
+- Narrator: `0dbf0e38-5ffc-4074-a498-f9bc6a002ac0`
+- `girl_1`: `db6b0ed5-d5d3-463d-ae85-518a07d3c2b4`
+- `girl_2`: `5f21130c-c643-4e44-8d24-e0a63f32e4e2`
+- `girl_3`: `9626c31c-bec5-4cca-baa8-f8ba9e84c8bc`
+- `boy_1`: `30894953-bcce-41fe-892c-15ce19c843ff`
+- `boy_2`: `b24f41fd-00a3-4cd8-992a-a0c9f13f3ef1`
 
-Override character voices with `CARTESIA_GIRL_VOICE_ID` and `CARTESIA_BOY_VOICE_ID` if needed.
+The script generator must include dialogue in at least two beats per chapter. Speaker labels stay consistent for recurring characters and select the corresponding voice. Override the comma-separated voice pools with `CARTESIA_GIRL_VOICE_IDS` and `CARTESIA_BOY_VOICE_IDS` if needed.
 
 ## Layout
 
