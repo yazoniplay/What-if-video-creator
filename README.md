@@ -7,7 +7,7 @@ Generates animated "what if" explainer videos. Each run goes through four stages
 3. **Scenes**: beats are rendered as 2D scenes with role labels and word-highlighted captions.
 4. **Assembly**: FFmpeg joins audio and scenes into an MP4.
 
-Script generation researches each chapter with Tavily and asks the chapter-writing call to audit its claims against those sources before returning JSON. This removes the separate reviewer, rewrite, and second-review calls. A typical five-chapter run now uses six Groq calls total (one outline plus one per chapter), with at most one extra call per stage if output fails validation. Groq transient retries are capped at two retries with longer waits to avoid request bursts. This is a lower-cost self-check, not an independent fact-check; important claims should still be reviewed. Cartesia voice generation is implemented but is an optional workflow step so a low-credit account does not invalidate a successfully generated script. Enable the workflow's **Generate Cartesia audio** input only when the Cartesia account has enough credits. Scene rendering and MP4 assembly are not implemented yet.
+Script generation researches each chapter with Tavily and asks the chapter-writing call to audit its claims against those sources before returning JSON. This removes the separate reviewer, rewrite, and second-review calls. A typical five-chapter run now uses six Groq calls total (one outline plus one per chapter), with at most one extra call per stage if output fails validation. Groq transient retries are capped at two retries with longer waits to avoid request bursts. This is a lower-cost self-check, not an independent fact-check; important claims should still be reviewed. Cartesia voice generation is implemented but is an optional workflow step so a low-credit account does not invalidate a successfully generated script. Enable the workflow's **Generate Cartesia audio** input only when at least one Cartesia account has enough credits. If the primary key fails during a segment, generation switches to the optional secondary key and keeps using it for the remaining segments. Scene rendering and MP4 assembly are not implemented yet.
 
 ## Secrets and settings
 
@@ -16,7 +16,8 @@ API keys are read from environment variables. In CI they come from GitHub Action
 | Variable | Used by |
 |---|---|
 | `GROQ_API_KEY` | script generation (Groq) |
-| `CARTESIA_API_KEY` | narration (Cartesia TTS) |
+| `CARTESIA_API_KEY` | primary narration key (Cartesia TTS) |
+| `CARTESIA_API_KEY_SECONDARY` | optional fallback key; used after the primary key fails during synthesis |
 | `TAVILY_API_KEY` | required chapter research (Tavily Search) |
 | `LLM_MODEL` | optional Groq model ID |
 | `CARTESIA_VOICE_ID` | optional voice override; project default is configured |
