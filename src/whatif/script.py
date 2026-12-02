@@ -204,6 +204,8 @@ def generate_script(
     log: Callable[[str], None] | None = None,
     checkpoint: Callable[[Script], None] | None = None,
 ) -> Script:
+    if not settings.tavily_api_key:
+        raise research.ResearchError("TAVILY_API_KEY is required for researched script generation")
     if minutes < MIN_MINUTES:
         raise ScriptError(f"minutes must be at least {MIN_MINUTES:g}")
     say = log or (lambda _message: None)
