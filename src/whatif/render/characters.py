@@ -147,7 +147,7 @@ def _held(kind: str | None, H: float, color: str) -> str:
 
 
 def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int,
-                   ground_y: float) -> Drawn:
+                   ground_y: float, motion_phase: float = 0.0) -> Drawn:
     H = canvas_h * CHARACTER_HEIGHT * ch.scale
     hr = 0.115 * H
     head_cy = -H + hr
@@ -193,13 +193,21 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
 
     body = (behind_hair + legs + feet + torso + placket + neck + "".join(arms)
             + _held(ch.holding, H, ch.outfit) + face + front_hair)
-    transform = f"translate({ch.x * canvas_w:.1f},{ground_y:.1f})"
+    # A gentle, continuous idle/walking cycle. Each rendered keyframe uses a
+    # different phase; the video encoder interpolates between them.
+    import math
+    bob = math.sin(motion_phase * math.tau) * 7.0 * ch.scale
+    lean = math.sin(motion_phase * math.tau) * 1.8
+    transform = (
+        f"translate({ch.x * canvas_w:.1f},{ground_y + bob:.1f}) "
+        f"rotate({lean:.2f})"
+    )
     if ch.facing == "left":
         transform += " scale(-1,1)"
     return Drawn(
         body=group(body, transform=transform),
         head_x=ch.x * canvas_w,
-        head_y=ground_y + head_cy,
+        head_y=ground_y + bob + head_cy,
         head_r=hr,
         top_y=ground_y - H - (0.3 * hr if ch.hair in ("bun",) else 0),
     )
