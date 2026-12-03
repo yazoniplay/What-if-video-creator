@@ -13,7 +13,8 @@ from whatif.config import ConfigError, load_settings
 
 USAGE = (
     'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE] '
-    '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE]'
+    '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE] '
+    '| whatif video SCRIPT.json AUDIO.wav [--out FILE]'
 )
 
 
@@ -113,6 +114,30 @@ def _scene(args: list[str]) -> int:
     return 0
 
 
+def _video(args: list[str]) -> int:
+    from whatif.render import video
+
+    try:
+        out_value, args = _take_option(args, "--out")
+    except ValueError as error:
+        print(f"{error}\\n{USAGE}", file=sys.stderr)
+        return 2
+    if len(args) != 2:
+        print(USAGE, file=sys.stderr)
+        return 2
+    out = Path(out_value or "output/final.mp4")
+    try:
+        video.render_video(
+            Path(args[0]), Path(args[1]), out,
+            log=lambda message: print(message, file=sys.stderr, flush=True),
+        )
+    except (OSError, video.VideoError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    print(f"Video ready: {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args == ["check"]:
@@ -123,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         return _voice(args[1:])
     if args and args[0] == "scene":
         return _scene(args[1:])
+    if args and args[0] == "video":
+        return _video(args[1:])
     print(USAGE, file=sys.stderr)
     return 2
 
