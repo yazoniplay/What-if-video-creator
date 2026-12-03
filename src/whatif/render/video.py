@@ -209,16 +209,33 @@ def render_video(
     duration = _audio_duration(audio_path)
     beat_durations = _beat_durations(beats, duration)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    transition = min(0.18, min(beat_durations[:-1], default=0.18) * 0.25)
+    say(
+        f"Building {len(beats)} animated scenes at {FPS} FPS "
+        f"({duration:.1f}s, {transition:.2f}s crossfades)"
+    )
 
-    say(f"Building {len(beats)} animated scenes at {FPS} FPS ({duration:.1f}s)")
     with tempfile.TemporaryDirectory(prefix="whatif-video-", dir=str(out_path.parent)) as tmp:
         work = Path(tmp)
-        concat_path = work / "frames.txt"
-        entries: list[str] = []
-        for beat_index, (beat, beat_duration) in enumerate(zip(beats, beat_durations), start=1):
+        clips: list[Path] = []
+        scene_filter = (
+            f"minterpolate=fps={FPS}:mi_mode=blend,"
+            "zoompan=z='1.02+0.025*(0.5+0.5*sin(on/180))':"
+            "x='iw/2-(iw/zoom/2)+sin(on/70)*10':"
+            "y='ih/2-(ih/zoom/2)+sin(on/95)*5':"
+            f"d=1:s={compose.WIDTH}x{compose.HEIGHT}:fps={FPS},"
+            "format=yuv420p"
+        )
+
+        for beat_index, (beat, beat_duration) in enumerate(
+            zip(beats, beat_durations), start=1
+        ):
             scene = scene_for_beat(beat, beat_index - 1)
             say(f"Animating scene {beat_index}/{len(beats)}: {scene.setting}")
-            frame_duration = beat_duration / KEYFRAMES
+            clip_duration = beat_duration + (transition if beat_index < len(beats) else 0)
+            frame_duration = clip_duration / KEYFRAMES
+            concat_path = work / f"scene_{beat_index:03d}.txt"
+            entries: list[str] = []
             for frame_index in range(KEYFRAMES):
                 phase = frame_index / KEYFRAMES
                 frame_path = work / f"beat_{beat_index:03d}_{frame_index:02d}.png"
@@ -230,40 +247,68 @@ def render_video(
                     raise VideoError(
                         f"Could not render scene {beat_index}, keyframe {frame_index + 1}: {error}"
                     ) from error
-                entries.append(f"file '{_concat_quote(frame_path)}'\n")
-                entries.append(f"duration {frame_duration:.6f}\n")
+                entries.append(f"file '{_concat_quote(frame_path)}'\\n")
+                entries.append(f"duration {frame_duration:.6f}\\n")
+            last_frame = work / f"beat_{beat_index:03d}_{KEYFRAMES - 1:02d}.png"
+            entries.append(f"file '{_concat_quote(last_frame)}'\\n")
+            concat_path.write_text("".join(entries), encoding="utf-8")
 
-        # The concat demuxer applies the final duration only when another file
-        # follows, so repeat the final keyframe as its terminal sentinel.
-        final_frame = work / f"beat_{len(beats):03d}_{KEYFRAMES - 1:02d}.png"
-        entries.append(f"file '{_concat_quote(final_frame)}'\n")
-        concat_path.write_text("".join(entries), encoding="utf-8")
+            clip_path = work / f"scene_{beat_index:03d}.mp4"
+            scene_command = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "concat", "-safe", "0", "-i", str(concat_path),
+                "-vf", scene_filter, "-t", f"{clip_duration:.6f}",
+                "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                "-r", str(FPS), "-pix_fmt", "yuv420p", str(clip_path),
+            ]
+            rendered = subprocess.run(scene_command, capture_output=True, text=True)
+            if rendered.returncode:
+                detail = (rendered.stderr or "FFmpeg scene encoding failed").strip()
+                raise VideoError(
+                    f"Could not encode scene {beat_index}: {detail[-1800:]}"
+                )
+            clips.append(clip_path)
 
-        vf = (
-            f"minterpolate=fps={FPS}:mi_mode=blend,"
-            "zoompan=z='1.02+0.025*(0.5+0.5*sin(on/180))':"
-            "x='iw/2-(iw/zoom/2)+sin(on/70)*10':"
-            "y='ih/2-(ih/zoom/2)+sin(on/95)*5':"
-            f"d=1:s={compose.WIDTH}x{compose.HEIGHT}:fps={FPS},"
-            "format=yuv420p"
-        )
-        command = [
-            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "concat", "-safe", "0", "-i", str(concat_path),
-            "-i", str(audio_path),
-            "-vf", vf,
-            "-map", "0:v:0", "-map", "1:a:0",
+        # Each scene is extended by one transition duration (except the last).
+        # The xfade overlap then lands exactly on the estimated beat boundaries
+        # and keeps the final video duration equal to the narration WAV.
+        command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y"]
+        for clip in clips:
+            command.extend(["-i", str(clip)])
+        command.extend(["-i", str(audio_path)])
+
+        filters: list[str] = []
+        for index in range(len(clips)):
+            filters.append(
+                f"[{index}:v]settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p[v{index}]"
+            )
+        current = "v0"
+        elapsed = 0.0
+        for index in range(1, len(clips)):
+            elapsed += beat_durations[index - 1]
+            next_label = f"x{index}"
+            filters.append(
+                f"[{current}][v{index}]xfade=transition=fade:"
+                f"duration={transition:.6f}:offset={elapsed:.6f}[{next_label}]"
+            )
+            current = next_label
+
+        command.extend([
+            "-filter_complex", ";".join(filters),
+            "-map", f"[{current}]",
+            "-map", f"{len(clips)}:a:0",
             "-t", f"{duration:.3f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-r", str(FPS), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart",
             str(out_path),
-        ]
+        ])
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
-            detail = (result.stderr or "FFmpeg failed without an error message").strip()
+            detail = (result.stderr or "FFmpeg final assembly failed").strip()
             raise VideoError(detail[-2500:])
+
     if not out_path.exists() or out_path.stat().st_size == 0:
         raise VideoError("FFmpeg completed but did not create a video file")
     say(f"Animated MP4 ready: {out_path} ({out_path.stat().st_size:,} bytes)")
