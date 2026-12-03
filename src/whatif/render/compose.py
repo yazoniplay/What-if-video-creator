@@ -52,17 +52,17 @@ def _wrap(text: str, max_chars: int) -> list[str]:
 def _caption(text: str, highlight: str) -> str:
     if not text:
         return ""
-    size = 62
-    lines = _wrap(text, 42)[:3]
+    size = 46
+    lines = _wrap(text, 58)[:4]
     hl = highlight.strip().lower().strip(".,!?\"'")
     out = []
-    base_y = HEIGHT - 70 - (len(lines) - 1) * size * 1.25
+    base_y = HEIGHT - 48 - (len(lines) - 1) * size * 1.15
     for i, ln in enumerate(lines):
         spans = []
         for word in ln.split():
             hit = bool(hl) and word.lower().strip(".,!?\"'") in hl.split()
             spans.append(el("tspan", word + " ", fill=LIME if hit else "#ffffff"))
-        out.append(el("text", "".join(spans), x=WIDTH / 2, y=base_y + i * size * 1.25,
+        out.append(el("text", "".join(spans), x=WIDTH / 2, y=base_y + i * size * 1.15,
                       font_size=size, font_family=FONT, font_weight="700", text_anchor="middle",
                       stroke="#0a0d0e", stroke_width=9, stroke_linejoin="round", paint_order="stroke",
                       xml_space="preserve"))
