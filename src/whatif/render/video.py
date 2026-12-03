@@ -7,7 +7,6 @@ push/pan before muxing the mixed-voice WAV.
 from __future__ import annotations
 
 import json
-import math
 import shutil
 import subprocess
 import tempfile
@@ -27,7 +26,7 @@ class VideoError(RuntimeError):
     """Raised when an animated video cannot be assembled."""
 
 
-def _setting(description: str) -> str:
+def _setting(description: str) -> str | None:
     value = description.lower()
     rules = (
         (("hospital", "clinic", "ward", "delivery room", "medical", "doctor"), "hospital"),
@@ -42,7 +41,7 @@ def _setting(description: str) -> str:
     for words, setting in rules:
         if any(word in value for word in words):
             return setting
-    return "street"
+    return None
 
 
 def _time_of_day(description: str, beat_index: int) -> str:
@@ -111,13 +110,17 @@ def _characters(beat: dict[str, Any], combined_text: str) -> tuple[CharacterSpec
     result = []
     for index, (identity, label, x) in enumerate(zip(identities, labels, positions)):
         girl = identity.startswith("girl_")
+        stable_color_index = (
+            int(identity.rsplit("_", 1)[1]) - 1
+            if identity.startswith(("girl_", "boy_")) else index
+        )
         result.append(CharacterSpec.from_dict({
             "x": x,
             "scale": 0.94 if len(labels) > 1 else 1.0,
             "facing": "right" if index == 0 else "left",
             "pose": pose if index == 0 else "stand",
             "expression": expression if index == 0 else "neutral",
-            "outfit": _PALETTE[index % len(_PALETTE)],
+            "outfit": _PALETTE[stable_color_index % len(_PALETTE)],
             "pants": "#263642",
             "shoes": "#e9e7df",
             "hair": "long" if girl else "short",
@@ -137,8 +140,10 @@ def scene_for_beat(beat: dict[str, Any], beat_index: int) -> SceneSpec:
     combined = f"{narration} {dialogue_text}"
     emphasis = beat.get("emphasis") or []
     highlight = emphasis[0] if emphasis and isinstance(emphasis[0], str) else ""
+    setting_description = str(beat.get("setting") or "")
+    setting = _setting(setting_description) or _setting(combined) or "street"
     return SceneSpec(
-        setting=_setting(str(beat.get("setting") or "") + " " + combined),
+        setting=setting,
         time_of_day=_time_of_day(str(beat.get("setting") or ""), beat_index),
         characters=_characters(beat, combined),
         caption=narration,
@@ -217,9 +222,14 @@ def render_video(
             for frame_index in range(KEYFRAMES):
                 phase = frame_index / KEYFRAMES
                 frame_path = work / f"beat_{beat_index:03d}_{frame_index:02d}.png"
-                compose.render_scene(
-                    scene, frame_path, seed=beat_index, motion_phase=phase
-                )
+                try:
+                    compose.render_scene(
+                        scene, frame_path, seed=beat_index, motion_phase=phase
+                    )
+                except compose.RenderError as error:
+                    raise VideoError(
+                        f"Could not render scene {beat_index}, keyframe {frame_index + 1}: {error}"
+                    ) from error
                 entries.append(f"file '{_concat_quote(frame_path)}'\n")
                 entries.append(f"duration {frame_duration:.6f}\n")
 
@@ -230,8 +240,8 @@ def render_video(
         concat_path.write_text("".join(entries), encoding="utf-8")
 
         vf = (
-            f"fps={FPS},"
-            "zoompan=z='min(zoom+0.00022,1.075)':"
+            f"minterpolate=fps={FPS}:mi_mode=blend,"
+            "zoompan=z='1.02+0.025*(0.5+0.5*sin(on/180))':"
             "x='iw/2-(iw/zoom/2)+sin(on/70)*10':"
             "y='ih/2-(ih/zoom/2)+sin(on/95)*5':"
             f"d=1:s={compose.WIDTH}x{compose.HEIGHT}:fps={FPS},"
