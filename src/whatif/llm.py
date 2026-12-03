@@ -94,12 +94,44 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
         }
     ).encode("utf-8")
 
-    # Keep retries bounded: repeated requests during a rate-limit window make it worse.
+    # Keep transport retries bounded. An empty assistant message is a separate,
+    # occasional provider response; retry it once without consuming the HTTP retry
+    # budget or triggering the script-level validation retry.
     attempts = len(RETRY_DELAYS) + 1
-    for attempt in range(attempts):
+    attempt = 0
+    empty_response_retried = False
+    while attempt < attempts:
         try:
             payload = _post(settings, body)
-            break
+            try:
+                choice = payload["choices"][0]
+                message = choice["message"]
+                text = message.get("content") if isinstance(message, dict) else None
+                finish_reason = choice.get("finish_reason")
+            except (KeyError, IndexError, TypeError):
+                text = None
+                finish_reason = None
+
+            if isinstance(text, str) and text.strip():
+                return text
+
+            if not empty_response_retried:
+                empty_response_retried = True
+                wait = RETRY_DELAYS[0]
+                _warn(
+                    "  Groq returned an empty assistant message"
+                    + (f" (finish_reason={finish_reason})" if finish_reason else "")
+                    + f"; retrying once in {wait:g}s"
+                )
+                time.sleep(wait)
+                continue
+
+            reason = f" (finish_reason={finish_reason})" if finish_reason else ""
+            raise LLMError(
+                "Groq returned an empty assistant message after one retry"
+                + reason
+                + ". No chapter validation retry was used."
+            )
         except urllib.error.HTTPError as error:
             detail = _api_error_message(error)
             if error.code in TRANSIENT_HTTP and attempt < attempts - 1:
@@ -108,6 +140,7 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
                     f"  Groq HTTP {error.code}; retry {attempt + 1}/{attempts - 1} "
                     f"in {wait:g}s"
                 )
+                attempt += 1
                 time.sleep(wait)
                 continue
             if error.code in (400, 404):
@@ -125,6 +158,7 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
                     f"  Groq request failed ({error!r}); retry {attempt + 1}/"
                     f"{attempts - 1} in {wait:g}s"
                 )
+                attempt += 1
                 time.sleep(wait)
                 continue
             raise LLMError(
@@ -133,10 +167,4 @@ def run_model(settings: Settings, messages: list[Message]) -> str:
         except json.JSONDecodeError as error:
             raise LLMError(f"Groq returned invalid JSON: {error}") from error
 
-    try:
-        text = payload["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError):
-        text = None
-    if not isinstance(text, str) or not text.strip():
-        raise LLMError("Groq response had no text in choices[0].message.content")
-    return text
+    raise LLMError(f"Groq request failed after {attempts} attempts")
