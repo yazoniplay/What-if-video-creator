@@ -81,7 +81,7 @@ def test_render_video_creates_mp4_with_animated_scenes_and_crossfade(tmp_path):
         audio.setnchannels(1)
         audio.setsampwidth(2)
         audio.setframerate(44100)
-        audio.writeframes(b"\\x00\\x00" * 44100)
+        audio.writeframes(b"\x00\x00" * 44100)
 
     out_path = tmp_path / "final.mp4"
     result = video.render_video(script_path, audio_path, out_path)
