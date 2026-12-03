@@ -120,7 +120,7 @@ def _video(args: list[str]) -> int:
     try:
         out_value, args = _take_option(args, "--out")
     except ValueError as error:
-        print(f"{error}\\n{USAGE}", file=sys.stderr)
+        print(f"{error}\n{USAGE}", file=sys.stderr)
         return 2
     if len(args) != 2:
         print(USAGE, file=sys.stderr)
