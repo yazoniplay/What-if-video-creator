@@ -247,10 +247,10 @@ def render_video(
                     raise VideoError(
                         f"Could not render scene {beat_index}, keyframe {frame_index + 1}: {error}"
                     ) from error
-                entries.append(f"file '{_concat_quote(frame_path)}'\\n")
-                entries.append(f"duration {frame_duration:.6f}\\n")
+                entries.append(f"file '{_concat_quote(frame_path)}'\n")
+                entries.append(f"duration {frame_duration:.6f}\n")
             last_frame = work / f"beat_{beat_index:03d}_{KEYFRAMES - 1:02d}.png"
-            entries.append(f"file '{_concat_quote(last_frame)}'\\n")
+            entries.append(f"file '{_concat_quote(last_frame)}'\n")
             concat_path.write_text("".join(entries), encoding="utf-8")
 
             clip_path = work / f"scene_{beat_index:03d}.mp4"
