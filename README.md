@@ -4,10 +4,10 @@ Generates animated "what if" explainer videos. Each run goes through four stages
 
 1. **Script**: an LLM writes short beats as structured JSON (narration, emphasis, characters, and required character dialogue with multiple girl/boy voices).
 2. **Voice**: optionally, Cartesia Sonic generates one WAV using narrator and character voices, with per-segment word timestamps. This requires sufficient Cartesia credits for every narration and dialogue segment.
-3. **Scenes**: beats are rendered as 2D scenes with role labels and word-highlighted captions.
-4. **Assembly**: FFmpeg joins audio and scenes into an MP4.
+3. **Scenes**: every beat becomes its own 1920×1080 illustrated scene with role labels and highlighted narration captions. Four motion keyframes per beat animate character bob/lean, while FFmpeg adds a continuous camera push and pan.
+4. **Assembly**: FFmpeg interpolates the scene keyframes, aligns scene durations to the mixed-voice narration length, and muxes the WAV into `output/final.mp4`.
 
-Script generation researches each chapter with Tavily and asks the chapter-writing call to audit its claims against those sources before returning JSON. This removes the separate reviewer, rewrite, and second-review calls. A typical five-chapter run now uses six Groq calls total (one outline plus one per chapter), with at most one extra call per stage if output fails validation. Groq transient retries are capped at two retries with longer waits to avoid request bursts. This is a lower-cost self-check, not an independent fact-check; important claims should still be reviewed. Cartesia voice generation is implemented but is an optional workflow step so a low-credit account does not invalidate a successfully generated script. Enable the workflow's **Generate Cartesia audio** input only when at least one Cartesia account has enough credits. If the primary key fails during a segment, generation switches to the optional secondary key and keeps using it for the remaining segments. Scene rendering and MP4 assembly are not implemented yet.
+Script generation researches each chapter with Tavily and asks the chapter-writing call to audit its claims against those sources before returning JSON. This removes the separate reviewer, rewrite, and second-review calls. A typical five-chapter run now uses six Groq calls total (one outline plus one per chapter), with at most one extra call per stage if output fails validation. Groq transient retries are capped at two retries with longer waits to avoid request bursts. This is a lower-cost self-check, not an independent fact-check; important claims should still be reviewed. Cartesia voice generation is implemented but is an optional workflow step so a low-credit account does not invalidate a successfully generated script. Enable the workflow's **Generate Cartesia audio** input only when at least one Cartesia account has enough credits. If the primary key fails during a segment, generation switches to the optional secondary key and keeps using it for the remaining segments. The workflow generates the full MP4 when **Generate Cartesia audio** is enabled (enabled by default). If disabled, it intentionally produces script and sample scene images only; no video can be assembled without narration audio.
 
 ## Secrets and settings
 
@@ -32,6 +32,7 @@ cp .env.example .env   # then fill in API keys
 whatif check           # validates Groq and Cartesia configuration
 whatif script "What if the Roman Empire never fell?" --minutes 8
 whatif voice output/script.json --out output/narration.wav
+whatif video output/script.json output/narration.wav --out output/final.mp4
 ```
 
 The voice command writes one WAV in beat order: narrator narration followed by any dialogue for that beat. Its sibling `.timestamps.json` records each segment's beat, speaker, voice ID, text, and word timestamps.
@@ -55,5 +56,6 @@ src/whatif/
   llm.py      # Groq script generation requests
   script.py   # outline, beat generation, and validation
   voice.py    # Cartesia narration and timestamp output
+  render/video.py # beat-to-scene animation and FFmpeg MP4 assembly
 .github/workflows/generate.yml   # manual script generation workflow
 ```
