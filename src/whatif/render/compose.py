@@ -69,17 +69,17 @@ def _caption(text: str, highlight: str) -> str:
     return "".join(out)
 
 
-def build_svg(spec: SceneSpec, seed: int = 7) -> str:
+def build_svg(spec: SceneSpec, seed: int = 7, motion_phase: float = 0.0) -> str:
     cv = Canvas(WIDTH, HEIGHT)
     ground = HEIGHT * (FLOOR + 0.15)
     body = draw_background(cv, spec.setting, spec.time_of_day, seed)
 
     drawn = []
     # Back-to-front: smaller (farther) characters first.
-    for ch in sorted(spec.characters, key=lambda c: c.scale):
+    for index, ch in enumerate(sorted(spec.characters, key=lambda c: c.scale)):
         shadow = el("ellipse", cx=ch.x * WIDTH, cy=ground, rx=70 * ch.scale, ry=12 * ch.scale,
                     fill="#000", opacity=0.28)
-        d = draw_character(cv, ch, WIDTH, HEIGHT, ground)
+        d = draw_character(cv, ch, WIDTH, HEIGHT, ground, motion_phase + index * 0.19)
         body += shadow + d.body
         drawn.append((ch, d))
 
@@ -107,6 +107,8 @@ def rasterize(svg: str, out: Path) -> None:
         raise RenderError(result.stderr.decode(errors="replace").strip() or "rsvg-convert failed")
 
 
-def render_scene(spec: SceneSpec, out: Path, seed: int = 7) -> Path:
-    rasterize(build_svg(spec, seed), out)
+def render_scene(
+    spec: SceneSpec, out: Path, seed: int = 7, motion_phase: float = 0.0
+) -> Path:
+    rasterize(build_svg(spec, seed, motion_phase), out)
     return out
