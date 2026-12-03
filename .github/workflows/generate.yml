@@ -13,9 +13,9 @@ on:
         default: "8"
         type: string
       generate_voice:
-        description: "Generate Cartesia audio (requires enough Cartesia credits)"
+        description: "Generate Cartesia audio and the full animated MP4 (requires enough Cartesia credits)"
         required: true
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -55,15 +55,21 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
           CARTESIA_API_KEY_SECONDARY: ${{ secrets.CARTESIA_API_KEY_SECONDARY }}
+      - name: Install rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg librsvg2-bin fonts-dejavu-core
+      - name: Assemble animated MP4
+        if: inputs.generate_voice
+        run: whatif video output/script.json output/narration.wav --out output/final.mp4
       - name: Render sample scenes
         run: |
-          sudo apt-get install -y --no-install-recommends librsvg2-bin fonts-dejavu-core
           for scene in examples/*.json; do
             whatif scene "$scene" --out "output/scenes/$(basename "$scene" .json).png"
           done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: what-if-script-and-voice
+          name: what-if-video
           path: output/
           if-no-files-found: ignore
