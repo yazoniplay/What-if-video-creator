@@ -1,0 +1,5 @@
+{"setting":"hospital","caption":"Your mother is in the delivery room","highlight":"mother",
+"characters":[
+{"x":0.3,"label":"MOTHER","outfit":"#451f3e","hair":"long","expression":"worried","pose":"stand"},
+{"x":0.5,"label":"FATHER","outfit":"#40562f","hair":"short","expression":"happy","pose":"wave"},
+{"x":0.76,"label":"SURGEON","outfit":"#439c8c","hair":"cap","hair_color":"#439c8c","holding":"baby","pose":"hold","facing":"left","scale":0.95}]}

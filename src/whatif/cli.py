@@ -8,12 +8,12 @@ import math
 import sys
 from pathlib import Path
 
-from whatif import llm, research, script, voice
+from whatif import llm, research, script
 from whatif.config import ConfigError, load_settings
 
 USAGE = (
     'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE] '
-    '| whatif voice SCRIPT.json [--out FILE]'
+    '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE]'
 )
 
 
@@ -71,6 +71,8 @@ def _script(args: list[str]) -> int:
 
 
 def _voice(args: list[str]) -> int:
+    from whatif import voice
+
     try:
         out_value, args = _take_option(args, "--out")
     except ValueError as error:
@@ -89,6 +91,28 @@ def _voice(args: list[str]) -> int:
     return 0
 
 
+def _scene(args: list[str]) -> int:
+    from whatif.render import compose, spec
+
+    try:
+        out_value, args = _take_option(args, "--out")
+    except ValueError as error:
+        print(f"{error}\n{USAGE}", file=sys.stderr)
+        return 2
+    if len(args) != 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    out = Path(out_value or "output/scene.png")
+    try:
+        raw = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+        compose.render_scene(spec.SceneSpec.from_dict(raw), out)
+    except (OSError, json.JSONDecodeError, spec.SpecError, compose.RenderError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    print(f"Scene written to {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args == ["check"]:
@@ -97,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
         return _script(args[1:])
     if args and args[0] == "voice":
         return _voice(args[1:])
+    if args and args[0] == "scene":
+        return _scene(args[1:])
     print(USAGE, file=sys.stderr)
     return 2
 
