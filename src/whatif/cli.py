@@ -14,6 +14,7 @@ from whatif.config import ConfigError, load_settings
 USAGE = (
     'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE] '
     '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE] '
+    '| whatif scenes SCRIPT.json [--timings FILE] [--directed FILE] [--out-dir DIR] '
     '| whatif video SCRIPT.json AUDIO.wav [--out FILE]'
 )
 
@@ -138,6 +139,65 @@ def _video(args: list[str]) -> int:
     return 0
 
 
+def _beat_times(timings_path: Path, beat_count: int) -> dict[int, tuple[float, float]]:
+    """Map beat number -> (start, end) seconds from narration.timestamps.json."""
+    data = json.loads(timings_path.read_text(encoding="utf-8"))
+    spans: dict[int, tuple[float, float]] = {}
+    for seg in data.get("segments", []):
+        if "start" not in seg or "duration" not in seg:
+            raise ValueError("Timings file has no start/duration; regenerate it with `whatif voice`")
+        begin, end = seg["start"], seg["start"] + seg["duration"]
+        old = spans.get(seg["beat"])
+        spans[seg["beat"]] = (min(old[0], begin), max(old[1], end)) if old else (begin, end)
+    missing = [n for n in range(1, beat_count + 1) if n not in spans]
+    if missing:
+        raise ValueError(f"Timings file has no audio for beats {missing[:5]}")
+    return spans
+
+
+def _scenes(args: list[str]) -> int:
+    from whatif import direct
+    from whatif.render import compose, spec
+
+    try:
+        out_value, args = _take_option(args, "--out-dir")
+        timings_value, args = _take_option(args, "--timings")
+        directed_value, args = _take_option(args, "--directed")
+    except ValueError as error:
+        print(f"{error}\n{USAGE}", file=sys.stderr)
+        return 2
+    if len(args) != 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    out_dir = Path(out_value or "output/frames")
+    try:
+        script_data = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+        if directed_value:
+            directed = json.loads(Path(directed_value).read_text(encoding="utf-8"))
+        else:
+            directed = direct.direct_scenes(load_settings(), script_data, log=lambda m: print(m, file=sys.stderr, flush=True))
+        scenes = directed["scenes"]
+        if len(scenes) != len(script_data["beats"]):
+            raise ValueError("Directed scenes do not match the script's beats")
+        times = _beat_times(Path(timings_value), len(scenes)) if timings_value else {}
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "scenes.json").write_text(json.dumps(directed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        timeline = []
+        for number, raw in enumerate(scenes, start=1):
+            frame = out_dir / f"beat_{number:03d}.png"
+            compose.render_scene(spec.SceneSpec.from_dict(raw), frame)
+            entry = {"beat": number, "frame": frame.name}
+            if number in times:
+                entry.update(start=round(times[number][0], 3), end=round(times[number][1], 3))
+            timeline.append(entry)
+        (out_dir / "timeline.json").write_text(json.dumps(timeline, indent=2) + "\n", encoding="utf-8")
+    except (OSError, ValueError, KeyError, ConfigError, llm.LLMError, script.ScriptError, compose.RenderError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    print(f"Rendered {len(scenes)} frames to {out_dir}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args == ["check"]:
@@ -146,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
         return _script(args[1:])
     if args and args[0] == "voice":
         return _voice(args[1:])
+    if args and args[0] == "scenes":
+        return _scenes(args[1:])
     if args and args[0] == "scene":
         return _scene(args[1:])
     if args and args[0] == "video":

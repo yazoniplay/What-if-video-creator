@@ -8,6 +8,7 @@ from cartesia import Cartesia
 from whatif.config import Settings
 
 SAMPLE_RATE = 44100
+BYTES_PER_SECOND = SAMPLE_RATE * 2  # mono, 16-bit PCM
 
 class VoiceError(RuntimeError):
     """Raised when a script or Cartesia response cannot be processed."""
@@ -75,6 +76,7 @@ def generate_voice(settings: Settings, script_path: Path, out_path: Path, log=No
     using_secondary = False
     audio_chunks: list[bytes] = []
     timestamp_segments: list[dict[str, Any]] = []
+    elapsed_bytes = 0  # PCM bytes written so far; gives each segment's start offset
 
     def synthesize(client: Cartesia, segment: dict[str, Any]) -> tuple[list[bytes], list[Any]]:
         stream = client.tts.generate_sse(
@@ -116,7 +118,15 @@ def generate_voice(settings: Settings, script_path: Path, out_path: Path, log=No
                     f"Primary error: {primary_error}. Secondary error: {secondary_error}"
                 ) from secondary_error
         audio_chunks.extend(chunks)
-        timestamp_segments.append({**segment, "word_timestamps": timestamps})
+        size = sum(len(chunk) for chunk in chunks)
+        # Word timestamps are relative to the start of their own segment.
+        timestamp_segments.append({
+            **segment,
+            "start": round(elapsed_bytes / BYTES_PER_SECOND, 3),
+            "duration": round(size / BYTES_PER_SECOND, 3),
+            "word_timestamps": timestamps,
+        })
+        elapsed_bytes += size
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(out_path), "wb") as audio_file:
         audio_file.setnchannels(1)

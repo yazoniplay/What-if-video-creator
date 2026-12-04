@@ -1,0 +1,276 @@
+"""Art direction: turn script beats into scene specs for the renderer.
+
+Two model passes keep the look consistent across a long video:
+1. a cast sheet fixes each recurring character's outfit and voice mapping once;
+2. beats are directed in small batches (setting, time of day, poses, moods).
+
+Who appears, where they stand and which way they face are decided here in
+code, not by the model, so a weak model reply can never break a scene. If a
+batch cannot be directed, it falls back to keyword rules and says so.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import Any
+
+from whatif import llm
+from whatif.config import Settings
+from whatif.render.spec import EXPRESSIONS, HAIR, HOLDING, POSES, SETTINGS, CharacterSpec
+from whatif.script import ScriptError, _ask, _extract_json
+
+BATCH_SIZE = 10
+SPEAKERS = ("girl_1", "girl_2", "girl_3", "boy_1", "boy_2")
+CAPTION_WORDS = 9
+
+# Distinct, muted outfit colours used when the model gives none.
+_FALLBACK_OUTFITS = ("#451f3e", "#40562f", "#439c8c", "#c2563f", "#3a4a6b", "#d9a441", "#8a4f7d")
+
+_SETTING_KEYWORDS = (
+    ("hospital", ("hospital", "delivery room", "operating", "clinic", "ward", "surgery", "ambulance")),
+    ("classroom", ("classroom", "school", "lecture", "university", "campus")),
+    ("office", ("office", "boardroom", "meeting room", "laboratory", "lab ", "bank", "courtroom", "studio")),
+    ("home", ("home", "kitchen", "bedroom", "living room", "apartment", "house", "dinner")),
+    ("desert", ("desert", "dune", "canyon", "sahara")),
+    ("forest", ("forest", "jungle", "woods", "farm", "field", "park", "mountain", "lake")),
+    ("space", ("space", "orbit", "moon", "mars", "station", "planet")),
+    ("street", ("street", "city", "road", "highway", "airport", "market", "square", "stadium", "bridge")),
+)
+
+CAST_PROMPT = """You are the art director of a flat 2D animated explainer using
+round-headed stick figures. Given the characters that appear in the video and
+the dialogue speaker IDs, return ONLY a JSON object, no prose and no code fences:
+{"cast": [{
+  "name": string,          // copied EXACTLY from the character list
+  "outfit": "#rrggbb",     // torso colour, muted, clearly different per character
+  "pants": "#rrggbb",
+  "hair": "none|short|bun|long|cap",
+  "hair_color": "#rrggbb",
+  "accessory": "glasses|none",
+  "voice": "girl_1|girl_2|girl_3|boy_1|boy_2|null"
+}]}
+Rules:
+- One entry for every listed character, no extras.
+- Give each dialogue speaker ID to at most one character, and each character at
+  most one voice. Match gender and role to the speaker ID where it is obvious
+  (girl_* for female characters, boy_* for male). Use null for silent characters.
+- A character who speaks must be given a voice."""
+
+SCENE_PROMPT = """You are the art director of a flat 2D animated explainer using
+round-headed stick figures. For EACH numbered beat choose how it looks. Return
+ONLY a JSON object, no prose and no code fences:
+{"scenes": [{
+  "setting": "%s",
+  "time_of_day": "day|dusk|night",
+  "characters": [{"name": string, "pose": "%s", "expression": "%s", "holding": "baby|clipboard|book|null"}]
+}]}
+Rules:
+- Exactly one entry per beat, in order. Use only the character names listed for
+  that beat, each at most once.
+- Pick the setting that best matches the beat's location; if the place is not
+  covered, choose the closest one by mood (an ocean, a rooftop or a stadium is
+  "street"; a lab or a bank is "office").
+- Keep the setting and time of day steady between neighbouring beats unless the
+  story moves.
+- Pose and expression should match what happens in the beat. Use "baby",
+  "clipboard" or "book" only when the beat clearly involves that object.""" % (
+    "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS),
+)
+
+
+def _key(name: str) -> str:
+    return re.sub(r"\s+", " ", name.strip()).upper()
+
+
+def guess_setting(text: str) -> str:
+    lowered = f" {text.lower()} "
+    for setting, words in _SETTING_KEYWORDS:
+        if any(word in lowered for word in words):
+            return setting
+    return "street"
+
+
+def _characters_of(beats: list[dict]) -> list[str]:
+    seen: dict[str, str] = {}
+    for beat in beats:
+        for name in beat.get("characters") or []:
+            if isinstance(name, str) and name.strip():
+                seen.setdefault(_key(name), name.strip())
+    return list(seen)
+
+
+def _speaker_hints(beats: list[dict]) -> dict[str, list[dict]]:
+    """For each speaker ID: the characters present when it speaks and a sample line."""
+    hints: dict[str, list[dict]] = {}
+    for beat in beats:
+        present = [_key(n) for n in beat.get("characters") or [] if isinstance(n, str)]
+        for line in beat.get("dialogue") or []:
+            speaker = line.get("speaker")
+            if speaker in SPEAKERS:
+                hints.setdefault(speaker, []).append({"present": present, "line": str(line.get("text", ""))[:80]})
+    return {s: h[:4] for s, h in hints.items()}
+
+
+def _parse_cast(reply: str, names: list[str]) -> dict[str, dict]:
+    data = _extract_json(reply)
+    rows = data.get("cast")
+    if not isinstance(rows, list):
+        raise ScriptError("'cast' must be a list")
+    cast: dict[str, dict] = {}
+    for row in rows:
+        if isinstance(row, dict) and isinstance(row.get("name"), str) and _key(row["name"]) in names:
+            cast.setdefault(_key(row["name"]), row)
+    return cast
+
+
+def build_cast(settings: Settings, beats: list[dict], log: Callable[[str], None]) -> dict[str, dict]:
+    """Return {NAME: style dict} with a voice (speaker ID or None) per character."""
+    names = _characters_of(beats)
+    hints = _speaker_hints(beats)
+    raw: dict[str, dict] = {}
+    if names:
+        user = ("Characters: " + ", ".join(names) + "\nDialogue speakers and where they speak:\n"
+                + "\n".join(f"- {s}: {h}" for s, h in hints.items()))
+        try:
+            raw = _ask(settings, CAST_PROMPT, user, lambda reply: _parse_cast(reply, names))
+        except (ScriptError, llm.LLMError) as error:
+            log(f"Cast pass failed ({error}); using fallback outfits and voices")
+    cast: dict[str, dict] = {}
+    taken: set[str] = set()
+    for index, name in enumerate(names):
+        row = dict(raw.get(name, {}))
+        row.setdefault("outfit", _FALLBACK_OUTFITS[index % len(_FALLBACK_OUTFITS)])
+        row["hair"] = row["hair"] if row.get("hair") in HAIR else "short"
+        voice = row.get("voice")
+        if voice in SPEAKERS and voice not in taken:
+            taken.add(voice)
+            row["voice"] = voice
+        else:
+            row["voice"] = None
+        cast[name] = row
+    _assign_unvoiced_speakers(cast, hints, taken)
+    return cast
+
+
+def _assign_unvoiced_speakers(cast: dict[str, dict], hints: dict[str, list[dict]], taken: set[str]) -> None:
+    """Give any speaker the model left out to the character most often present when it speaks."""
+    for speaker, uses in hints.items():
+        if speaker in taken:
+            continue
+        counts: dict[str, int] = {}
+        for use in uses:
+            for name in use["present"]:
+                if name in cast and cast[name]["voice"] is None:
+                    counts[name] = counts.get(name, 0) + 1
+        if counts:
+            winner = max(counts, key=counts.get)
+            cast[winner]["voice"] = speaker
+            taken.add(speaker)
+
+
+def _parse_scenes(reply: str, count: int) -> list[dict]:
+    rows = _extract_json(reply).get("scenes")
+    if not isinstance(rows, list) or len(rows) != count:
+        raise ScriptError(f"expected exactly {count} scenes, got {len(rows) if isinstance(rows, list) else 'none'}")
+    return [row if isinstance(row, dict) else {} for row in rows]
+
+
+def _direct_batch(settings: Settings, batch: list[dict], log: Callable[[str], None]) -> list[dict]:
+    lines = []
+    for i, beat in enumerate(batch, start=1):
+        names = ", ".join(beat.get("characters") or []) or "none"
+        lines.append(f"{i}. setting: {beat.get('setting', '')} | characters: {names} | narration: {beat.get('narration', '')}")
+    try:
+        return _ask(settings, SCENE_PROMPT, "\n".join(lines), lambda reply: _parse_scenes(reply, len(batch)))
+    except (ScriptError, llm.LLMError) as error:
+        log(f"Art direction failed for a batch of {len(batch)} beats ({error}); using keyword rules")
+        return [{} for _ in batch]
+
+
+def _caption(narration: str, emphasis: list[str]) -> tuple[str, str]:
+    """Pick the clause that holds the emphasised word, trimmed to a short caption.
+
+    A stopgap until captions are timed to the spoken words.
+    """
+    clauses = [c.strip() for c in re.split(r"(?<=[.;:!?])\s+|,\s+", narration) if c.strip()]
+    flat = lambda text: re.sub(r"\W+", " ", text.lower()).strip()  # noqa: E731
+    for phrase in emphasis:
+        for clause in clauses:
+            if f" {flat(phrase)} " in f" {flat(clause)} ":
+                return _trim(clause, phrase), phrase
+    return _trim(clauses[0], "") if clauses else "", ""
+
+
+def _trim(clause: str, phrase: str) -> str:
+    words = clause.split()
+    if len(words) <= CAPTION_WORDS:
+        return clause.rstrip(",;:")
+    target = flat_words(phrase)
+    start = 0
+    for i in range(len(words)):
+        if flat_words(" ".join(words[i:i + max(1, len(target))])) == target and target:
+            start = min(i, len(words) - CAPTION_WORDS)
+            break
+    return " ".join(words[start:start + CAPTION_WORDS]).rstrip(",;:")
+
+
+def flat_words(text: str) -> list[str]:
+    return re.sub(r"[^\w']+", " ", text.lower()).split()
+
+
+def _layout(count: int) -> list[float]:
+    if count == 1:
+        return [0.5]
+    low, high = (0.3, 0.7) if count == 2 else (0.2, 0.8)
+    return [low + (high - low) * i / (count - 1) for i in range(count)]
+
+
+def _pick(value: Any, allowed: tuple, default: Any) -> Any:
+    return value if value in allowed else default
+
+
+def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] | None = None) -> dict:
+    say = log or (lambda _m: None)
+    beats = script.get("beats")
+    if not isinstance(beats, list) or not beats:
+        raise ScriptError("Script has no beats")
+    cast = build_cast(settings, beats, say)
+    say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
+    scenes: list[dict] = []
+    previous: set[str] = set()
+    previous_setting = ""
+    for offset in range(0, len(beats), BATCH_SIZE):
+        batch = beats[offset:offset + BATCH_SIZE]
+        say(f"Directing beats {offset + 1}-{offset + len(batch)} of {len(beats)}")
+        directed = _direct_batch(settings, batch, say)
+        for beat, choice in zip(batch, directed):
+            names = [_key(n) for n in beat.get("characters") or [] if isinstance(n, str) and _key(n) in cast]
+            names = list(dict.fromkeys(names))[:6]
+            chosen = {_key(c["name"]): c for c in choice.get("characters", [])
+                      if isinstance(c, dict) and isinstance(c.get("name"), str)}
+            xs = _layout(len(names))
+            people = []
+            for name, x in zip(names, xs):
+                pick = chosen.get(name, {})
+                people.append({
+                    **{k: v for k, v in cast[name].items() if k != "voice"}, "name": name,
+                    "x": round(x, 3),
+                    "facing": "right" if x < 0.5 else "left",
+                    "pose": _pick(pick.get("pose"), POSES, "stand"),
+                    "expression": _pick(pick.get("expression"), EXPRESSIONS, "neutral"),
+                    "holding": _pick(pick.get("holding"), HOLDING, None),
+                    "label": name if name not in previous else None,
+                })
+            setting = _pick(choice.get("setting"), SETTINGS, guess_setting(str(beat.get("setting", ""))))
+            if setting != previous_setting:  # a new place re-introduces everyone on screen
+                for person in people:
+                    person["label"] = person["label"] or _key(str(person.get("name", "")))
+            previous, previous_setting = set(names), setting
+            caption, highlight = _caption(str(beat.get("narration", "")), beat.get("emphasis") or [])
+            scenes.append({
+                "setting": setting,
+                "time_of_day": _pick(choice.get("time_of_day"), ("day", "dusk", "night"), "day"),
+                "characters": people, "caption": caption, "highlight": highlight,
+            })
+    return {"cast": [{**c, "name": n} for n, c in cast.items()], "scenes": scenes}
