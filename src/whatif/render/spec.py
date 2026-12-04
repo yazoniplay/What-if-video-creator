@@ -83,12 +83,34 @@ class CharacterSpec:
 
 
 @dataclass(frozen=True)
+class CounterSpec:
+    """An on-screen stat that counts up, e.g. WORDS LEARNED 0 -> 259."""
+
+    label: str
+    start: float
+    end: float
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "CounterSpec | None":
+        if not isinstance(raw, dict) or not isinstance(raw.get("label"), str) or not raw["label"].strip():
+            return None
+        try:
+            start, end = float(raw.get("from", 0)), float(raw["to"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not (abs(start) < 1e12 and abs(end) < 1e12) or start != start or end != end:
+            return None
+        return cls(raw["label"].strip().upper()[:24], start, end)
+
+
+@dataclass(frozen=True)
 class SceneSpec:
     setting: str = "street"
     time_of_day: str = "day"  # day | night | dusk
     characters: tuple[CharacterSpec, ...] = field(default_factory=tuple)
     caption: str = ""
     highlight: str = ""
+    counter: CounterSpec | None = None
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SceneSpec":
@@ -105,4 +127,5 @@ class SceneSpec:
             ),
             caption=str(raw.get("caption") or "").strip(),
             highlight=str(raw.get("highlight") or "").strip(),
+            counter=CounterSpec.from_dict(raw.get("counter")),
         )

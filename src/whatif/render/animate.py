@@ -19,17 +19,18 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from whatif.render import anim
-from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background
+from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background, draw_dust
 from whatif.render.characters import draw_character
-from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, _label
+from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, _label, counter_svg
 from whatif.render.spec import CharacterSpec
-from whatif.render.svg import Canvas, el, rect
+from whatif.render.svg import Canvas, el, group, rect
 from whatif.render.timeline import BeatPlan
 
 CAPTION_POP = 0.12  # seconds for a caption to fade in
+BG_BLUR = 4.5      # background softness; characters stay sharp, as in the reference look
 LABEL_EDGE = 90     # labels hide while their character is this close to the screen edge
 
 
@@ -48,10 +49,14 @@ def _rsvg(svg: str) -> Image.Image:
 def static_background(setting: str, tod: str, seed: int) -> Image.Image:
     cv = Canvas(WIDTH, HEIGHT)
     body = draw_background(cv, setting, tod, seed)
-    body += rect(0, 0, WIDTH, HEIGHT, cv.radial([(0.55, "#000", 0), (1, "#000", 0.5)], 0.5, 0.5, 0.75))
+    soft = _rsvg(cv.document(body)).filter(ImageFilter.GaussianBlur(BG_BLUR))
+    cv = Canvas(WIDTH, HEIGHT)  # glow, vignette and night tint go on top of the blurred scene
+    glow = rect(0, 0, WIDTH, HEIGHT, cv.radial([(0, "#fff2d0", 0.2), (1, "#fff2d0", 0)], 0.5, 0.3, 0.55))
+    glow += rect(0, 0, WIDTH, HEIGHT, cv.radial([(0.5, "#000", 0), (1, "#000", 0.55)], 0.5, 0.5, 0.75))
     if tod == "night":
-        body += rect(0, 0, WIDTH, HEIGHT, "#050a1c", opacity=0.18)
-    return _rsvg(cv.document(body))
+        glow += rect(0, 0, WIDTH, HEIGHT, "#050a1c", opacity=0.18)
+    soft.alpha_composite(_rsvg(cv.document(glow)))
+    return soft
 
 
 @lru_cache(maxsize=256)
@@ -80,7 +85,8 @@ class BeatAnimator:
     def _dynamic(self, t: float) -> Image.Image:
         cv = Canvas(WIDTH, HEIGHT)
         ground = HEIGHT * (FLOOR + 0.15)
-        body = draw_ambient(self.scene.setting, self.scene.time_of_day, t, WIDTH, HEIGHT, self.seed)
+        ambient = draw_ambient(self.scene.setting, self.scene.time_of_day, t, WIDTH, HEIGHT, self.seed)
+        body = group(ambient, filter=cv.blur(BG_BLUR * 0.6)) if ambient else ""
         labels = []
         for i in self.order:
             ch = self.scene.characters[i]
@@ -94,7 +100,10 @@ class BeatAnimator:
             body += drawn.body
             if ch.label and LABEL_EDGE < drawn.head_x < WIDTH - LABEL_EDGE:
                 labels.append(_label(cv, ch.label, drawn, avoid_top=30))
-        return _rsvg(cv.document(body + "".join(labels)))
+        front = draw_dust(t, WIDTH, HEIGHT, self.seed)
+        if self.scene.counter:
+            front += counter_svg(self.scene.counter, t)
+        return _rsvg(cv.document(body + front + "".join(labels)))
 
     def frame(self, t: float) -> bytes:
         canvas = self.background.copy()

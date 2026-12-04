@@ -332,3 +332,17 @@ def draw_ambient(setting: str, tod: str, t: float, w: int, h: int, seed: int = 7
             out += line(x, y, x + 120 * (1 - k * 0.3), y - 40 * (1 - k * 0.3), "#f4f1e0", 3, opacity=1 - k)
         return out
     return ""
+
+
+def draw_dust(t: float, w: int, h: int, seed: int = 7, count: int = 26) -> str:
+    """Slow floating specks of light, in front of everything."""
+    import math
+    rng = random.Random(f"dust-{seed}")
+    out = ""
+    for i in range(count):
+        x0, y0 = rng.uniform(0, w), rng.uniform(0, h)
+        drift, rise = rng.uniform(-9, 9), rng.uniform(5, 16)
+        r, phase = rng.uniform(1.6, 3.8), rng.uniform(0, 6.28)
+        x, y = (x0 + drift * t) % w, (y0 - rise * t) % h
+        out += circle(x, y, r, "#fff6e0", opacity=0.12 + 0.3 * (0.5 + 0.5 * math.sin(t * 0.9 + phase)))
+    return out

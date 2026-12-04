@@ -63,7 +63,8 @@ ONLY a JSON object, no prose and no code fences:
 {"scenes": [{
   "setting": "%s",
   "time_of_day": "day|dusk|night",
-  "characters": [{"name": string, "pose": "%s", "expression": "%s", "holding": "baby|clipboard|book|null"}]
+  "characters": [{"name": string, "pose": "%s", "expression": "%s", "holding": "baby|clipboard|book|null"}],
+  "counter": {"label": string, "from": number, "to": number} | null
 }]}
 Rules:
 - Exactly one entry per beat, in order. Use only the character names listed for
@@ -73,6 +74,10 @@ Rules:
   "street"; a lab or a bank is "office").
 - Keep the setting and time of day steady between neighbouring beats unless the
   story moves.
+- "counter" shows a number counting up on screen. Use it only when the beat's
+  narration states that number in digits (for example "259 words"); "to" must be
+  exactly that number and "label" a short name for it ("WORDS LEARNED"). Never
+  invent or estimate a number. Otherwise use null.
 - Pose and expression should match what happens in the beat. Use "baby",
   "clipboard" or "book" only when the beat clearly involves that object.""" % (
     "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS),
@@ -226,6 +231,24 @@ def _layout(count: int) -> list[float]:
     return [low + (high - low) * i / (count - 1) for i in range(count)]
 
 
+def _valid_counter(counter: Any, narration: str) -> dict | None:
+    """A counter is kept only if its final number is written in the narration."""
+    if not isinstance(counter, dict) or not isinstance(counter.get("label"), str):
+        return None
+    try:
+        target = float(counter["to"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if target != target or abs(target) >= 1e12:
+        return None
+    digits = re.findall(r"\d[\d,]*(?:\.\d+)?", narration)
+    spoken = {float(d.replace(",", "")) for d in digits if d.replace(",", "").replace(".", "", 1).isdigit()}
+    if target not in spoken:
+        return None
+    start = counter.get("from", 0)
+    return {"label": counter["label"], "from": start if isinstance(start, (int, float)) else 0, "to": target}
+
+
 def _pick(value: Any, allowed: tuple, default: Any) -> Any:
     return value if value in allowed else default
 
@@ -268,9 +291,13 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                     person["label"] = person["label"] or _key(str(person.get("name", "")))
             previous, previous_setting = set(names), setting
             caption, highlight = _caption(str(beat.get("narration", "")), beat.get("emphasis") or [])
-            scenes.append({
+            scene = {
                 "setting": setting,
                 "time_of_day": _pick(choice.get("time_of_day"), ("day", "dusk", "night"), "day"),
                 "characters": people, "caption": caption, "highlight": highlight,
-            })
+            }
+            counter = _valid_counter(choice.get("counter"), str(beat.get("narration", "")))
+            if counter:
+                scene["counter"] = counter
+            scenes.append(scene)
     return {"cast": [{**c, "name": n} for n, c in cast.items()], "scenes": scenes}

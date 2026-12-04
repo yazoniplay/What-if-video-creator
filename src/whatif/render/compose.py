@@ -69,6 +69,28 @@ def _caption(text: str, highlight: str) -> str:
     return "".join(out)
 
 
+def counter_value(counter, t: float) -> float:
+    """Counts up over ~1.8 s starting 0.3 s into the beat, easing to a stop."""
+    k = min(1.0, max(0.0, (t - 0.3) / 1.8))
+    return counter.start + (counter.end - counter.start) * (1.0 - (1.0 - k) ** 3)
+
+
+def counter_svg(counter, t: float) -> str:
+    value = counter_value(counter, t)
+    whole = counter.start == int(counter.start) and counter.end == int(counter.end)
+    shown = f"{round(value):,}" if whole else f"{value:,.1f}"
+    cx, cy = WIDTH * 0.8, HEIGHT * 0.17
+    settle = min(1.0, max(0.0, (t - 2.1) / 0.3))  # a small pop as the count lands
+    pop = 1.0 + 0.12 * (1.0 - settle) * (1.0 if t >= 2.1 else 0.0)
+    label = el("text", counter.label, x=cx, y=cy - 52, font_size=32, font_family=FONT, font_weight="700",
+               text_anchor="middle", fill="#d4cfff", stroke="#262552", stroke_width=7, stroke_linejoin="round",
+               paint_order="stroke", letter_spacing=1)
+    number = el("text", shown, x=cx, y=cy + 28, font_size=84, font_family=FONT, font_weight="800",
+                text_anchor="middle", fill="#ffd23f", stroke="#8a4a12", stroke_width=12, stroke_linejoin="round",
+                paint_order="stroke")
+    return group(label + number, transform=f"translate({cx:.1f} {cy:.1f}) scale({pop:.3f}) translate({-cx:.1f} {-cy:.1f})")
+
+
 def build_svg(spec: SceneSpec, seed: int = 7, motion_phase: float = 0.0) -> str:
     cv = Canvas(WIDTH, HEIGHT)
     ground = HEIGHT * (FLOOR + 0.15)

@@ -100,3 +100,17 @@ def test_scenes_cli_renders_frames_with_timeline(tmp_path):
     timeline = json.loads((out / "timeline.json").read_text())
     assert [(t["beat"], t["start"], t["end"]) for t in timeline] == [(1, 0.0, 5.0), (2, 5.0, 8.0)]
     assert (out / "beat_001.png").exists() and (out / "beat_002.png").exists()
+
+
+def test_counter_is_kept_only_when_its_number_is_in_the_narration(monkeypatch):
+    script = {"beats": [
+        {"narration": "By then the baby has learned 1,259 words.", "setting": "kitchen", "characters": ["Baby"]},
+        {"narration": "By then the baby has learned many words.", "setting": "kitchen", "characters": ["Baby"]}]}
+    cast = {"cast": [{"name": "Baby", "outfit": "#aac4e6", "hair": "short"}]}
+    counter = {"label": "WORDS LEARNED", "from": 0, "to": 1259}
+    scenes = {"scenes": [{"setting": "home", "counter": counter, "characters": []},
+                         {"setting": "home", "counter": counter, "characters": []}]}
+    _model(monkeypatch, [json.dumps(cast), json.dumps(scenes)])
+    out = direct.direct_scenes(_settings(), script)["scenes"]
+    assert out[0]["counter"]["to"] == 1259.0
+    assert "counter" not in out[1]  # number not stated in the narration: dropped
