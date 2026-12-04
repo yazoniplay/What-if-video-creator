@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from whatif.render.backgrounds import FLOOR, draw_background
+from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background
 from whatif.render.characters import draw_character, Drawn
 from whatif.render.spec import SceneSpec
 from whatif.render.svg import LIME, Canvas, circle, el, group, line, rect
@@ -73,6 +73,7 @@ def build_svg(spec: SceneSpec, seed: int = 7, motion_phase: float = 0.0) -> str:
     cv = Canvas(WIDTH, HEIGHT)
     ground = HEIGHT * (FLOOR + 0.15)
     body = draw_background(cv, spec.setting, spec.time_of_day, seed)
+    body += draw_ambient(spec.setting, spec.time_of_day, motion_phase * 4.0, WIDTH, HEIGHT, seed)
 
     drawn = []
     # Back-to-front: smaller (farther) characters first.

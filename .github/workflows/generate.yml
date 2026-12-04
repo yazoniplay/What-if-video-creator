@@ -24,7 +24,7 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,9 +59,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg librsvg2-bin fonts-dejavu-core
+      - name: Direct scenes
+        if: inputs.generate_voice
+        run: whatif direct output/script.json --out output/scenes.json
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
       - name: Assemble animated MP4
         if: inputs.generate_voice
-        run: whatif video output/script.json output/narration.wav --out output/final.mp4
+        run: >
+          whatif video output/script.json output/narration.wav --out output/final.mp4
+          --directed output/scenes.json --timings output/narration.timestamps.json
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}

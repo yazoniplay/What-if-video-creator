@@ -1,8 +1,9 @@
 """Build an animated MP4 from generated beats and Cartesia narration.
 
-Each beat gets its own illustrated scene. Four character-motion keyframes are
-rendered per beat, then FFmpeg interpolates them and adds a continuous camera
-push/pan before muxing the mixed-voice WAV.
+Each beat gets its own illustrated scene, animated frame by frame (characters
+walk in, blink, gesture and talk; the background moves; the camera pushes in;
+captions follow the spoken words), then the clips are crossfaded and muxed
+with the mixed-voice WAV.
 """
 from __future__ import annotations
 
@@ -14,11 +15,10 @@ import wave
 from pathlib import Path
 from typing import Any
 
-from whatif.render import compose
+from whatif.render import animate, compose, timeline
 from whatif.render.spec import CharacterSpec, SceneSpec
 
 FPS = 24
-KEYFRAMES = 4
 _PALETTE = ("#4e8c91", "#d18b55", "#667da8", "#8b729c", "#668b68")
 
 
@@ -127,6 +127,8 @@ def _characters(beat: dict[str, Any], combined_text: str) -> tuple[CharacterSpec
             "hair_color": "#25252b",
             "holding": holding if index == 0 else None,
             "label": label,
+            # Stable identity: speaker IDs map straight to the voice that plays.
+            "name": identity if identity.startswith(("girl_", "boy_")) else label,
         }))
     return tuple(result)
 
@@ -181,8 +183,31 @@ def _beat_durations(beats: list[dict[str, Any]], total: float) -> list[float]:
     return durations
 
 
-def _concat_quote(path: Path) -> str:
-    return str(path.resolve()).replace("'", "'\\''")
+def _load_scenes(beats: list[dict], directed: Path | None) -> tuple[list[SceneSpec], dict[str, str]]:
+    """Scene specs per beat, plus the speaker-ID -> character-name map for lip movement."""
+    if directed is None:
+        return [scene_for_beat(beat, i) for i, beat in enumerate(beats)], {}
+    try:
+        data = json.loads(directed.read_text(encoding="utf-8"))
+        rows = data["scenes"]
+        if not isinstance(rows, list) or len(rows) != len(beats):
+            raise VideoError(f"Directed scenes ({len(rows)}) do not match the script's {len(beats)} beats")
+        names = {c["voice"]: c["name"] for c in data.get("cast", []) if c.get("voice")}
+        return [SceneSpec.from_dict(row) for row in rows], names
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+        raise VideoError(f"Could not read directed scenes: {error}") from error
+
+
+def _load_segments(timings: Path | None) -> list[dict] | None:
+    if timings is None:
+        return None
+    try:
+        segments = json.loads(timings.read_text(encoding="utf-8"))["segments"]
+    except (OSError, json.JSONDecodeError, KeyError) as error:
+        raise VideoError(f"Could not read timings file {timings}: {error}") from error
+    if not segments or any("start" not in s or "duration" not in s for s in segments):
+        raise VideoError("Timings file has no segment start/duration; regenerate it with `whatif voice`")
+    return segments
 
 
 def render_video(
@@ -190,6 +215,10 @@ def render_video(
     audio_path: Path,
     out_path: Path,
     log=None,
+    directed: Path | None = None,
+    timings: Path | None = None,
+    fps: int = FPS,
+    workers: int | None = None,
 ) -> Path:
     say = log or (lambda _message: None)
     ffmpeg = shutil.which("ffmpeg")
@@ -207,66 +236,33 @@ def render_video(
             raise VideoError(f"Beat {index} is missing narration")
 
     duration = _audio_duration(audio_path)
-    beat_durations = _beat_durations(beats, duration)
+    scenes, speaker_names = _load_scenes(beats, directed)
+    if timings is None and audio_path.with_suffix(".timestamps.json").exists():
+        timings = audio_path.with_suffix(".timestamps.json")
+    segments = _load_segments(timings)
+    say(f"Timing: {'Cartesia word timestamps' if segments else 'estimated from word counts (no timings file)'}; "
+        f"scenes: {'art-directed' if directed else 'keyword rules'}")
+    try:
+        plans = timeline.build_plans(beats, scenes, segments, duration, speaker_names)
+    except (ValueError, KeyError) as error:
+        raise VideoError(f"Could not build the beat timeline: {error}") from error
+    beat_durations = [plan.duration for plan in plans]
+    beat_durations[-1] += max(0.0, duration - sum(beat_durations))  # absorb any trailing audio
     out_path.parent.mkdir(parents=True, exist_ok=True)
     transition = min(0.18, min(beat_durations[:-1], default=0.18) * 0.25)
-    say(
-        f"Building {len(beats)} animated scenes at {FPS} FPS "
-        f"({duration:.1f}s, {transition:.2f}s crossfades)"
-    )
+    say(f"Animating {len(beats)} scenes at {fps} FPS ({duration:.1f}s, {transition:.2f}s crossfades)")
 
     with tempfile.TemporaryDirectory(prefix="whatif-video-", dir=str(out_path.parent)) as tmp:
         work = Path(tmp)
         clips: list[Path] = []
-        scene_filter = (
-            f"minterpolate=fps={FPS}:mi_mode=blend,"
-            "zoompan=z='1.02+0.025*(0.5+0.5*sin(on/180))':"
-            "x='iw/2-(iw/zoom/2)+sin(on/70)*10':"
-            "y='ih/2-(ih/zoom/2)+sin(on/95)*5':"
-            f"d=1:s={compose.WIDTH}x{compose.HEIGHT}:fps={FPS},"
-            "format=yuv420p"
-        )
-
-        for beat_index, (beat, beat_duration) in enumerate(
-            zip(beats, beat_durations), start=1
-        ):
-            scene = scene_for_beat(beat, beat_index - 1)
-            say(f"Animating scene {beat_index}/{len(beats)}: {scene.setting}")
-            clip_duration = beat_duration + (transition if beat_index < len(beats) else 0)
-            frame_duration = clip_duration / KEYFRAMES
-            concat_path = work / f"scene_{beat_index:03d}.txt"
-            entries: list[str] = []
-            for frame_index in range(KEYFRAMES):
-                phase = frame_index / KEYFRAMES
-                frame_path = work / f"beat_{beat_index:03d}_{frame_index:02d}.png"
-                try:
-                    compose.render_scene(
-                        scene, frame_path, seed=beat_index, motion_phase=phase
-                    )
-                except compose.RenderError as error:
-                    raise VideoError(
-                        f"Could not render scene {beat_index}, keyframe {frame_index + 1}: {error}"
-                    ) from error
-                entries.append(f"file '{_concat_quote(frame_path)}'\n")
-                entries.append(f"duration {frame_duration:.6f}\n")
-            last_frame = work / f"beat_{beat_index:03d}_{KEYFRAMES - 1:02d}.png"
-            entries.append(f"file '{_concat_quote(last_frame)}'\n")
-            concat_path.write_text("".join(entries), encoding="utf-8")
-
+        for beat_index, (plan, beat_duration) in enumerate(zip(plans, beat_durations), start=1):
+            say(f"Animating scene {beat_index}/{len(beats)}: {plan.scene.setting}")
             clip_path = work / f"scene_{beat_index:03d}.mp4"
-            scene_command = [
-                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-                "-f", "concat", "-safe", "0", "-i", str(concat_path),
-                "-vf", scene_filter, "-t", f"{clip_duration:.6f}",
-                "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                "-r", str(FPS), "-pix_fmt", "yuv420p", str(clip_path),
-            ]
-            rendered = subprocess.run(scene_command, capture_output=True, text=True)
-            if rendered.returncode:
-                detail = (rendered.stderr or "FFmpeg scene encoding failed").strip()
-                raise VideoError(
-                    f"Could not encode scene {beat_index}: {detail[-1800:]}"
-                )
+            clip_duration = beat_duration + (transition if beat_index < len(beats) else 0)
+            try:
+                animate.render_clip(plan, clip_path, clip_duration, fps, ffmpeg, workers, seed=beat_index)
+            except compose.RenderError as error:
+                raise VideoError(f"Could not animate scene {beat_index}: {error}") from error
             clips.append(clip_path)
 
         # Each scene is extended by one transition duration (except the last).
@@ -299,7 +295,7 @@ def render_video(
             "-map", f"{len(clips)}:a:0",
             "-t", f"{duration:.3f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            "-r", str(FPS), "-pix_fmt", "yuv420p",
+            "-r", str(fps), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart",
             str(out_path),

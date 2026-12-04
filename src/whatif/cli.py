@@ -15,7 +15,8 @@ USAGE = (
     'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE] '
     '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE] '
     '| whatif scenes SCRIPT.json [--timings FILE] [--directed FILE] [--out-dir DIR] '
-    '| whatif video SCRIPT.json AUDIO.wav [--out FILE]'
+    '| whatif direct SCRIPT.json [--out FILE] '
+    '| whatif video SCRIPT.json AUDIO.wav [--out FILE] [--directed FILE] [--timings FILE] [--fps N]'
 )
 
 
@@ -120,6 +121,12 @@ def _video(args: list[str]) -> int:
 
     try:
         out_value, args = _take_option(args, "--out")
+        directed_value, args = _take_option(args, "--directed")
+        timings_value, args = _take_option(args, "--timings")
+        fps_value, args = _take_option(args, "--fps")
+        fps = int(fps_value) if fps_value else video.FPS
+        if not 1 <= fps <= 60:
+            raise ValueError("--fps must be between 1 and 60")
     except ValueError as error:
         print(f"{error}\n{USAGE}", file=sys.stderr)
         return 2
@@ -131,11 +138,38 @@ def _video(args: list[str]) -> int:
         video.render_video(
             Path(args[0]), Path(args[1]), out,
             log=lambda message: print(message, file=sys.stderr, flush=True),
+            directed=Path(directed_value) if directed_value else None,
+            timings=Path(timings_value) if timings_value else None,
+            fps=fps,
         )
     except (OSError, video.VideoError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     print(f"Video ready: {out}")
+    return 0
+
+
+def _direct(args: list[str]) -> int:
+    from whatif import direct
+
+    try:
+        out_value, args = _take_option(args, "--out")
+    except ValueError as error:
+        print(f"{error}\n{USAGE}", file=sys.stderr)
+        return 2
+    if len(args) != 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    out = Path(out_value or "output/scenes.json")
+    try:
+        script_data = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+        directed = direct.direct_scenes(load_settings(), script_data, log=lambda m: print(m, file=sys.stderr, flush=True))
+    except (OSError, ValueError, ConfigError, llm.LLMError, script.ScriptError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(directed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Directed {len(directed['scenes'])} scenes ({len(directed['cast'])} characters) to {out}")
     return 0
 
 
@@ -206,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
         return _script(args[1:])
     if args and args[0] == "voice":
         return _voice(args[1:])
+    if args and args[0] == "direct":
+        return _direct(args[1:])
     if args and args[0] == "scenes":
         return _scenes(args[1:])
     if args and args[0] == "scene":

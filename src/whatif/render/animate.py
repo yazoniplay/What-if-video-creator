@@ -1,0 +1,141 @@
+"""Render one beat as a real animated clip.
+
+Per beat: the static background is rasterized once and cached. Every frame
+then draws only what moves (ambient details, characters, labels) as a
+transparent SVG layer, composites it over the background, applies a slow
+camera move, and overlays the caption chunk for that moment. Frames are piped
+straight into FFmpeg.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import Image
+
+from whatif.render import anim
+from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background
+from whatif.render.characters import draw_character
+from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, _label
+from whatif.render.spec import CharacterSpec
+from whatif.render.svg import Canvas, el, rect
+from whatif.render.timeline import BeatPlan
+
+CAPTION_POP = 0.12  # seconds for a caption to fade in
+LABEL_EDGE = 90     # labels hide while their character is this close to the screen edge
+
+
+def _rsvg(svg: str) -> Image.Image:
+    exe = shutil.which("rsvg-convert")
+    if not exe:
+        raise RenderError("rsvg-convert not found. Install librsvg2-bin.")
+    result = subprocess.run([exe, "-w", str(WIDTH), "-h", str(HEIGHT), "-f", "png"],
+                            input=svg.encode(), capture_output=True)
+    if result.returncode != 0:
+        raise RenderError(result.stderr.decode(errors="replace").strip() or "rsvg-convert failed")
+    return Image.open(io.BytesIO(result.stdout)).convert("RGBA")
+
+
+@lru_cache(maxsize=24)
+def static_background(setting: str, tod: str, seed: int) -> Image.Image:
+    cv = Canvas(WIDTH, HEIGHT)
+    body = draw_background(cv, setting, tod, seed)
+    body += rect(0, 0, WIDTH, HEIGHT, cv.radial([(0.55, "#000", 0), (1, "#000", 0.5)], 0.5, 0.5, 0.75))
+    if tod == "night":
+        body += rect(0, 0, WIDTH, HEIGHT, "#050a1c", opacity=0.18)
+    return _rsvg(cv.document(body))
+
+
+@lru_cache(maxsize=256)
+def caption_layer(text: str, highlight: str) -> Image.Image:
+    return _rsvg(Canvas(WIDTH, HEIGHT).document(_caption(text, highlight)))
+
+
+def _seed_for(ch: CharacterSpec, index: int) -> int:
+    return zlib.crc32((ch.name or ch.label or str(index)).encode()) % 1000
+
+
+class BeatAnimator:
+    def __init__(self, plan: BeatPlan, seed: int = 7) -> None:
+        self.plan = plan
+        self.seed = seed
+        self.scene = plan.scene
+        self.order = sorted(range(len(self.scene.characters)), key=lambda i: self.scene.characters[i].scale)
+        self.entrances = {}
+        for i, ch in enumerate(self.scene.characters):
+            if not ch.name or ch.name not in plan.present_before:
+                self.entrances[i] = anim.entrance_for(ch.x, WIDTH)
+        xs = [c.x for c in self.scene.characters]
+        self.focus = sum(xs) / len(xs) if xs else 0.5
+        self.background = static_background(self.scene.setting, self.scene.time_of_day, seed)
+
+    def _dynamic(self, t: float) -> Image.Image:
+        cv = Canvas(WIDTH, HEIGHT)
+        ground = HEIGHT * (FLOOR + 0.15)
+        body = draw_ambient(self.scene.setting, self.scene.time_of_day, t, WIDTH, HEIGHT, self.seed)
+        labels = []
+        for i in self.order:
+            ch = self.scene.characters[i]
+            state = anim.character_anim(
+                pose=ch.pose, scale=ch.scale, x_fraction=ch.x, width=WIDTH, t=t,
+                entrance=self.entrances.get(i), talking=self.plan.speaking(ch.name, t),
+                seed=_seed_for(ch, i))
+            body += el("ellipse", cx=ch.x * WIDTH + state.dx, cy=ground, rx=70 * ch.scale,
+                       ry=12 * ch.scale, fill="#000", opacity=0.28)
+            drawn = draw_character(cv, ch, WIDTH, HEIGHT, ground, anim=state)
+            body += drawn.body
+            if ch.label and LABEL_EDGE < drawn.head_x < WIDTH - LABEL_EDGE:
+                labels.append(_label(cv, ch.label, drawn, avoid_top=30))
+        return _rsvg(cv.document(body + "".join(labels)))
+
+    def frame(self, t: float) -> bytes:
+        canvas = self.background.copy()
+        canvas.alpha_composite(self._dynamic(t))
+        box = anim.camera_box(t, self.plan.duration, self.plan.index, self.focus, WIDTH, HEIGHT)
+        view = canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.BILINEAR, box=box)
+        caption = self.plan.caption_at(t)
+        if caption:
+            layer = caption_layer(caption.text, caption.highlight)
+            fade = anim.clamp((t - caption.start) / CAPTION_POP)
+            if fade < 1.0:
+                layer = layer.copy()
+                layer.putalpha(layer.getchannel("A").point(lambda v: int(v * fade)))
+            view.paste(layer, (0, 0), layer)
+        return view.tobytes()
+
+
+def render_clip(plan: BeatPlan, out_path: Path, duration: float, fps: int,
+                ffmpeg: str, workers: int | None = None, seed: int = 7) -> None:
+    """Encode `duration` seconds of the beat (which may run past its end for a crossfade)."""
+    frames = max(1, round(duration * fps))
+    animator = BeatAnimator(plan, seed)
+    workers = workers or min(4, os.cpu_count() or 1)
+    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+               "-s", f"{WIDTH}x{HEIGHT}", "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264",
+               "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(out_path)]
+    with tempfile.TemporaryFile() as errors, ThreadPoolExecutor(max_workers=workers) as pool:
+        proc = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=errors)
+        try:
+            batch = workers * 3
+            for first in range(0, frames, batch):
+                indices = range(first, min(frames, first + batch))
+                for data in pool.map(lambda n: animator.frame(n / fps), indices):
+                    proc.stdin.write(data)
+            proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        finally:
+            if proc.stdin and not proc.stdin.closed:
+                proc.stdin.close()
+            code = proc.wait()
+        if code:
+            errors.seek(0)
+            raise RenderError(f"FFmpeg failed encoding a beat clip: {errors.read().decode(errors='replace')[-1500:]}")

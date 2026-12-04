@@ -57,6 +57,7 @@ class CharacterSpec:
     accessory: str | None = None
     holding: str | None = None
     label: str | None = None
+    name: str | None = None  # stable identity across beats; used to match speakers
 
     @classmethod
     def from_dict(cls, raw: dict) -> "CharacterSpec":
@@ -77,6 +78,7 @@ class CharacterSpec:
             accessory="glasses" if raw.get("accessory") == "glasses" else None,
             holding=_pick(raw.get("holding"), HOLDING, None),
             label=label.strip().upper()[:18] if isinstance(label, str) and label.strip() else None,
+            name=str(raw["name"]).strip().upper() if isinstance(raw.get("name"), str) and raw["name"].strip() else None,
         )
 
 

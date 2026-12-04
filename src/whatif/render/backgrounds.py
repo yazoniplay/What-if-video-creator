@@ -59,8 +59,6 @@ def hospital(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
     body += _window(w * 0.06, h * 0.14, w * 0.15, h * 0.26, tod)
     # Wall clock
     body += circle(w * 0.5, h * 0.17, h * 0.05, "#e9ecef") + circle(w * 0.5, h * 0.17, h * 0.043, "#f7f8f8")
-    body += line(w * 0.5, h * 0.17, w * 0.5, h * 0.14, "#2b2f36", 3) + line(
-        w * 0.5, h * 0.17, w * 0.52, h * 0.18, "#2b2f36", 3)
     # Cabinet with counter
     body += rect(w * 0.26, fy - h * 0.2, w * 0.26, h * 0.2, "#545761")
     body += rect(w * 0.255, fy - h * 0.215, w * 0.27, h * 0.02, "#6b727b")
@@ -75,10 +73,6 @@ def hospital(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
     body += line(bx + w * 0.23, fy - h * 0.08, bx + w * 0.23, fy - h * 0.02, "#2b2f36", 5)
     body += line(w * 0.93, fy - h * 0.02, w * 0.93, fy - h * 0.3, "#2b2f36", 5)
     body += rect(w * 0.905, fy - h * 0.4, w * 0.05, h * 0.1, "#20262c", rx=4)
-    body += path(
-        f"M{w * 0.91:.1f},{fy - h * 0.34:.1f} l{w * 0.007:.1f},-{h * 0.025:.1f} l{w * 0.007:.1f},{h * 0.04:.1f} "
-        f"l{w * 0.007:.1f},-{h * 0.02:.1f} l{w * 0.012:.1f},0",
-        "none", stroke="#7fe3a3", stroke_width=3, stroke_linejoin="round")
     # Cross sign
     body += rect(w * 0.8, h * 0.13, w * 0.03, h * 0.07, "#e9ecef") + rect(
         w * 0.785, h * 0.1475, w * 0.06, h * 0.025, "#e9ecef")
@@ -130,7 +124,7 @@ def classroom(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
         body += line(w * 0.23, yy, w * (0.23 + 0.3 * frac), yy, "#e8ece8", 4, opacity=0.8)
     body += rect(w * 0.24, h * 0.425, w * 0.14, h * 0.012, "#8b6b4a")
     body += _window(w * 0.74, h * 0.14, w * 0.18, h * 0.28, tod)
-    body += circle(w * 0.68, h * 0.17, h * 0.04, "#e9ecef") + line(w * 0.68, h * 0.17, w * 0.68, h * 0.145, "#2b2f36", 3)
+    body += circle(w * 0.68, h * 0.17, h * 0.04, "#e9ecef")
     for dx in (0.12, 0.74):
         x, y = w * dx, fy + h * 0.06
         body += rect(x, y - h * 0.1, w * 0.13, h * 0.02, "#a98a62", rx=3)
@@ -241,3 +235,100 @@ BACKGROUNDS: dict[str, Callable[[Canvas, int, int, str, random.Random], str]] = 
 def draw_background(cv: Canvas, setting: str, tod: str, seed: int = 7) -> str:
     rng = random.Random(f"{setting}-{tod}-{seed}")
     return group(BACKGROUNDS.get(setting, street)(cv, cv.width, cv.height, tod, rng))
+
+
+# ---------------------------------------------------------------- ambient motion
+# Moving background details are drawn per frame, on top of the cached static
+# background and behind the characters. They are pure functions of time t.
+
+def _clock(cx: float, cy: float, r: float, t: float, phase: float = 0.0) -> str:
+    def hand(angle: float, length: float, width: float, color: str) -> str:
+        import math
+        a = math.radians(angle - 90)
+        return line(cx, cy, cx + math.cos(a) * length, cy + math.sin(a) * length, color, width)
+
+    minute = (t / 60.0 * 360.0 + 200 + phase) % 360
+    hour = (minute / 12.0 + 40) % 360
+    return (hand(hour, r * 0.5, 3.5, "#2b2f36") + hand(minute, r * 0.75, 3, "#2b2f36")
+            + hand(t * 6.0 % 360, r * 0.8, 1.6, "#c0392b") + circle(cx, cy, 3.5, "#2b2f36"))
+
+
+def _ecg(w: float, h: float, t: float) -> str:
+    fy = h * FLOOR
+    left, right = w * 0.91, w * 0.95
+    mid, amp, period = fy - h * 0.35, h * 0.032, 46.0
+    shift = (t * 70.0) % period
+    pts = []
+    x = left - period
+    while x < right + period:
+        for dx, dy in ((0, 0), (10, 0), (14, -0.45), (18, 0.25), (22, -1.0), (27, 0.55), (31, 0),
+                       (38, 0.0), (42, -0.25), (46, 0)):
+            pts.append((x + dx + shift, mid - dy * amp))
+        x += period
+    visible = [f"{px:.1f},{py:.1f}" for px, py in pts if left - 8 <= px <= right + 8]
+    clip = f'<clipPath id="ecgclip"><rect x="{left}" y="{mid - amp * 1.3}" width="{right - left}" height="{amp * 2.6}"/></clipPath>'
+    trace = f'<polyline points="{" ".join(visible)}" fill="none" stroke="#7fe3a3" stroke-width="3" stroke-linejoin="round" clip-path="url(#ecgclip)"/>'
+    return clip + trace
+
+
+def _cloud(x: float, y: float, s: float, color: str, opacity: float) -> str:
+    return group(
+        ellipse(x, y, 90 * s, 28 * s, color) + ellipse(x - 50 * s, y + 6 * s, 60 * s, 22 * s, color)
+        + ellipse(x + 58 * s, y + 8 * s, 64 * s, 22 * s, color) + ellipse(x + 8 * s, y - 18 * s, 50 * s, 26 * s, color),
+        opacity=opacity)
+
+
+def _clouds(w: float, h: float, t: float, tod: str, rng: random.Random, y_max: float = 0.35) -> str:
+    color = {"day": "#ffffff", "dusk": "#f2c9a8", "night": "#2a3358"}[tod]
+    out = ""
+    for _ in range(4):
+        base, y, s, speed = rng.uniform(0, w), rng.uniform(0.07, y_max) * h, rng.uniform(0.7, 1.4), rng.uniform(12, 26)
+        out += _cloud((base + t * speed) % (w + 400) - 200, y, s, color, 0.55 if tod != "night" else 0.25)
+    return out
+
+
+def _car(x: float, y: float, color: str, tod: str) -> str:
+    glass = "#9fb7cf" if tod == "day" else "#59708f"
+    lights = "#ffe7a0" if tod != "day" else "#e8eaee"
+    return (rect(x, y - 44, 190, 44, color, rx=10) + rect(x + 38, y - 76, 104, 40, color, rx=14)
+            + rect(x + 48, y - 70, 38, 28, glass, rx=5) + rect(x + 92, y - 70, 38, 28, glass, rx=5)
+            + circle(x + 44, y, 17, "#17191d") + circle(x + 148, y, 17, "#17191d")
+            + circle(x + 44, y, 7, "#8a8f98") + circle(x + 148, y, 7, "#8a8f98")
+            + rect(x + 184, y - 32, 8, 10, lights, rx=3))
+
+
+def _twinkle(w: float, h: float, t: float, rng: random.Random, count: int = 14) -> str:
+    import math
+    out = ""
+    for i in range(count):
+        px, py = rng.uniform(0, w), rng.uniform(0, h * 0.5)
+        out += circle(px, py, 2.4, "#f4f1e0", opacity=0.2 + 0.7 * (0.5 + 0.5 * math.sin(t * 2.2 + i * 1.9)))
+    return out
+
+
+def draw_ambient(setting: str, tod: str, t: float, w: int, h: int, seed: int = 7) -> str:
+    """Moving background details for time t (seconds into the beat)."""
+    rng = random.Random(f"ambient-{setting}-{seed}")
+    fy = h * FLOOR
+    if setting == "hospital":
+        return _clock(w * 0.5, h * 0.17, h * 0.043, t) + _ecg(w, h, t)
+    if setting == "classroom":
+        return _clock(w * 0.68, h * 0.17, h * 0.036, t, 90)
+    if setting == "street":
+        out = _clouds(w, h, t, tod, rng, 0.28) if tod != "night" else _twinkle(w, h, t, rng)
+        for lane, (period, phase, color) in enumerate(((13.0, 3.0, "#b2453b"), (17.0, 9.0, "#3f6fa3"))):
+            progress = ((t + phase) % period) / period
+            x = -260 + progress * (w + 520)
+            out += _car(x, h * (0.80 + 0.03 * lane), color, tod)
+        return out
+    if setting in ("desert", "forest"):
+        return _clouds(w, h, t, tod, rng, 0.25) if tod != "night" else _twinkle(w, h, t, rng, 10)
+    if setting == "space":
+        out = _twinkle(w, h, t, rng, 22)
+        progress = (t % 6.0) / 6.0
+        if progress < 0.3:
+            k = progress / 0.3
+            x, y = w * (0.9 - 0.5 * k), h * (0.08 + 0.3 * k)
+            out += line(x, y, x + 120 * (1 - k * 0.3), y - 40 * (1 - k * 0.3), "#f4f1e0", 3, opacity=1 - k)
+        return out
+    return ""

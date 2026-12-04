@@ -7,6 +7,7 @@ the body is drawn at negative y.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -30,6 +31,25 @@ _ARM_POSES: dict[str, tuple[tuple, tuple]] = {
     "hold": ((0.13, 0.13, 0.05, 0.10), (-0.13, 0.13, -0.05, 0.10)),
     "point": ((0.14, 0.05, 0.27, 0.02), (-0.06, 0.15, -0.055, 0.30)),
 }
+
+
+Joints = tuple[float, float, float, float]  # elbow x/y, hand x/y in units of H
+
+
+@dataclass(frozen=True)
+class CharAnim:
+    """Everything that changes frame to frame for one character."""
+
+    dx: float = 0.0           # horizontal offset in px (entrance walk)
+    bob: float = 0.0          # vertical offset in px
+    lean: float = 0.0         # body rotation in degrees
+    arm_r: Joints | None = None
+    arm_l: Joints | None = None
+    walk: float | None = None  # leg stride phase in cycles; None = standing
+    stride: float = 1.0       # 0..1 stride amplitude while walking
+    mouth: float = 0.0        # 0 closed .. 1 wide open
+    blink: bool = False
+    head_tilt: float = 0.0    # degrees
 
 
 @dataclass(frozen=True)
@@ -73,7 +93,8 @@ def _hair(cv: Canvas, kind: str, color: str, hr: float, cy: float) -> tuple[str,
     return "", ""
 
 
-def _face(hr: float, cy: float, skin: str, expression: str, glasses: bool) -> str:
+def _face(hr: float, cy: float, skin: str, expression: str, glasses: bool,
+          mouth: float = 0.0, blink: bool = False) -> str:
     # The face is black with a thin skin-coloured crescent on one side.
     parts = [circle(0, cy, hr, skin)]
     parts.append(
@@ -86,7 +107,16 @@ def _face(hr: float, cy: float, skin: str, expression: str, glasses: bool) -> st
     my = cy + 0.5 * hr
 
     def eye(x: float, r: float, pupil: float) -> str:
+        if blink:
+            return line(x - 0.17 * hr, ey + 0.03 * hr, x + 0.17 * hr, ey + 0.03 * hr, white, 0.07 * hr)
         return circle(x, ey, r, white) + circle(x + 0.03 * hr, ey + 0.02 * hr, pupil, BLACK)
+
+    def curve(depth: float, half: float = 0.17) -> str:
+        return path(
+            f"M{mouth_x - half * hr:.1f},{my + (0.06 if depth < 0 else -0.04) * hr:.1f} "
+            f"Q{mouth_x:.1f},{my + depth * hr:.1f} {mouth_x + half * hr:.1f},"
+            f"{my + (0.06 if depth < 0 else -0.04) * hr:.1f}",
+            "none", stroke=soft, stroke_width=0.07 * hr, stroke_linecap="round")
 
     if expression == "happy":
         arc = lambda x: path(  # noqa: E731
@@ -95,25 +125,24 @@ def _face(hr: float, cy: float, skin: str, expression: str, glasses: bool) -> st
             "none", stroke=white, stroke_width=0.075 * hr, stroke_linecap="round",
         )
         parts += [arc(x1), arc(x2)]
-        parts.append(path(
-            f"M{mouth_x - 0.2 * hr:.1f},{my - 0.04 * hr:.1f} "
-            f"Q{mouth_x:.1f},{my + 0.2 * hr:.1f} {mouth_x + 0.2 * hr:.1f},{my - 0.04 * hr:.1f}",
-            "none", stroke=soft, stroke_width=0.07 * hr, stroke_linecap="round"))
+        resting = curve(0.2, 0.2)
     elif expression == "surprised":
         parts += [eye(x1, 0.25 * hr, 0.07 * hr), eye(x2, 0.25 * hr, 0.07 * hr)]
-        parts.append(ellipse(mouth_x, my + 0.05 * hr, 0.09 * hr, 0.12 * hr, soft))
+        resting = ellipse(mouth_x, my + 0.05 * hr, 0.09 * hr, 0.12 * hr, soft)
     elif expression == "worried":
         parts += [eye(x1, 0.2 * hr, 0.1 * hr), eye(x2, 0.2 * hr, 0.1 * hr)]
         brow = lambda xa, ya, xb, yb: line(xa, ya, xb, yb, white, 0.06 * hr)  # noqa: E731
         parts.append(brow(x1 - 0.2 * hr, ey - 0.2 * hr, x1 + 0.2 * hr, ey - 0.34 * hr))
         parts.append(brow(x2 - 0.2 * hr, ey - 0.34 * hr, x2 + 0.2 * hr, ey - 0.2 * hr))
-        parts.append(path(
-            f"M{mouth_x - 0.17 * hr:.1f},{my + 0.06 * hr:.1f} "
-            f"Q{mouth_x:.1f},{my - 0.1 * hr:.1f} {mouth_x + 0.17 * hr:.1f},{my + 0.06 * hr:.1f}",
-            "none", stroke=soft, stroke_width=0.07 * hr, stroke_linecap="round"))
+        resting = curve(-0.1)
     else:  # neutral
         parts += [eye(x1, 0.2 * hr, 0.1 * hr), eye(x2, 0.2 * hr, 0.1 * hr)]
-        parts.append(line(mouth_x - 0.15 * hr, my, mouth_x + 0.15 * hr, my, soft, 0.07 * hr))
+        resting = line(mouth_x - 0.15 * hr, my, mouth_x + 0.15 * hr, my, soft, 0.07 * hr)
+    if mouth > 0.12:  # speaking: an open mouth that widens and narrows with the voice
+        parts.append(ellipse(mouth_x, my + 0.06 * hr, (0.1 + 0.07 * mouth) * hr,
+                             (0.04 + 0.17 * mouth) * hr, soft))
+    else:
+        parts.append(resting)
     if glasses:
         for x in (x1, x2):
             parts.append(circle(x, ey, 0.3 * hr, "none", stroke="#e9e9e6", stroke_width=0.05 * hr))
@@ -147,7 +176,13 @@ def _held(kind: str | None, H: float, color: str) -> str:
 
 
 def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int,
-                   ground_y: float, motion_phase: float = 0.0) -> Drawn:
+                   ground_y: float, motion_phase: float = 0.0,
+                   anim: CharAnim | None = None) -> Drawn:
+    """Draw one character. `anim` carries per-frame motion; without it, `motion_phase`
+    gives a simple bob and lean for callers that only render still keyframes."""
+    if anim is None:
+        anim = CharAnim(bob=math.sin(motion_phase * math.tau) * 7.0 * ch.scale,
+                        lean=math.sin(motion_phase * math.tau) * 1.8)
     H = canvas_h * CHARACTER_HEIGHT * ch.scale
     hr = 0.115 * H
     head_cy = -H + hr
@@ -155,13 +190,22 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
     torso_w, torso_h = 0.19 * H, 0.37 * H
     hip_y = shoulder_y + torso_h
 
-    legs = "".join(
-        line(sx * 0.045 * H, hip_y - 0.02 * H, sx * 0.045 * H, -0.04 * H, ch.pants, 0.036 * H)
-        for sx in (-1, 1)
-    )
-    feet = "".join(
-        ellipse(sx * 0.05 * H, -0.02 * H, 0.046 * H, 0.02 * H, ch.shoes) for sx in (-1, 1)
-    )
+    # Legs: straight when standing, a swinging stride with a lifted foot when walking.
+    hip_top, foot_base = hip_y - 0.02 * H, -0.04 * H
+    leg_len = foot_base - hip_top
+    leg_parts, foot_parts = [], []
+    for index, sx in enumerate((-1, 1)):
+        swing, lift = 0.0, 0.0
+        if anim.walk is not None:
+            angle = math.sin((anim.walk + 0.5 * index) * math.tau)
+            swing = 0.19 * H * anim.stride * angle
+            lift = 0.035 * H * anim.stride * max(0.0, math.cos((anim.walk + 0.5 * index) * math.tau))
+        hx = sx * 0.045 * H
+        fx, fy = hx + swing, foot_base - lift
+        leg_parts.append(line(hx, hip_top, fx, fy, ch.pants, 0.036 * H))
+        foot_parts.append(ellipse(fx + sx * 0.005 * H, fy + 0.02 * H, 0.046 * H, 0.02 * H, ch.shoes))
+    legs, feet = "".join(leg_parts), "".join(foot_parts)
+
     r1, r2 = 0.06 * H, 0.03 * H
     x0, y0, w, h = -torso_w / 2, shoulder_y, torso_w, torso_h
     torso = path(
@@ -176,7 +220,8 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
     neck = rect(-0.013 * H, head_cy + hr * 0.8, 0.026 * H, shoulder_y - head_cy - hr * 0.8 + 0.02 * H, BLACK)
 
     anchor_y = shoulder_y + 0.03 * H
-    arm_r, arm_l = _ARM_POSES[ch.pose]
+    pose_r, pose_l = _ARM_POSES[ch.pose]
+    arm_r, arm_l = anim.arm_r or pose_r, anim.arm_l or pose_l
     arms = []
     for sign, (ex, ey, hx, hy) in ((1, arm_r), (-1, arm_l)):
         sx = sign * (torso_w / 2 - 0.012 * H)
@@ -187,27 +232,25 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
 
     clip = cv.uid("hc")
     cv.add_def(el("clipPath", circle(0, head_cy, hr), id=clip))
-    face = _face(hr, head_cy, ch.skin, ch.expression, ch.accessory == "glasses").replace(
-        "url(#CLIP)", f"url(#{clip})")
+    face = _face(hr, head_cy, ch.skin, ch.expression, ch.accessory == "glasses",
+                 anim.mouth, anim.blink).replace("url(#CLIP)", f"url(#{clip})")
     behind_hair, front_hair = _hair(cv, ch.hair, ch.hair_color, hr, head_cy)
+    tilt = f"rotate({anim.head_tilt:.2f} 0 {head_cy + hr * 0.9:.1f})"
+    hair_back = group(behind_hair, transform=tilt) if behind_hair else ""
+    head = group(face + front_hair, transform=tilt)
 
-    body = (behind_hair + legs + feet + torso + placket + neck + "".join(arms)
-            + _held(ch.holding, H, ch.outfit) + face + front_hair)
-    # A gentle, continuous idle/walking cycle. Each rendered keyframe uses a
-    # different phase; the video encoder interpolates between them.
-    import math
-    bob = math.sin(motion_phase * math.tau) * 7.0 * ch.scale
-    lean = math.sin(motion_phase * math.tau) * 1.8
-    transform = (
-        f"translate({ch.x * canvas_w:.1f},{ground_y + bob:.1f}) "
-        f"rotate({lean:.2f})"
-    )
+    # The head is drawn as its own groups so it can tilt while the body leans;
+    # back hair stays behind the torso.
+    body = (hair_back + legs + feet + torso + placket + neck + "".join(arms)
+            + _held(ch.holding, H, ch.outfit) + head)
+    body_x = ch.x * canvas_w + anim.dx
+    transform = f"translate({body_x:.1f},{ground_y + anim.bob:.1f}) rotate({anim.lean:.2f})"
     if ch.facing == "left":
         transform += " scale(-1,1)"
     return Drawn(
         body=group(body, transform=transform),
-        head_x=ch.x * canvas_w,
-        head_y=ground_y + bob + head_cy,
+        head_x=body_x,
+        head_y=ground_y + anim.bob + head_cy,
         head_r=hr,
         top_y=ground_y - H - (0.3 * hr if ch.hair in ("bun",) else 0),
     )
