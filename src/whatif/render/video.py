@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from whatif.render import animate, compose, scenery, timeline
-from whatif.render.spec import CharacterSpec, PropSpec, SceneSpec
+from whatif.render.spec import ChapterSpec, CharacterSpec, PropSpec, SceneSpec
 
 FPS = 24
 _PALETTE = ("#4e8c91", "#d18b55", "#667da8", "#8b729c", "#668b68")
@@ -246,6 +246,13 @@ def render_video(
 
     duration = _audio_duration(audio_path)
     scenes, speaker_names = _load_scenes(beats, directed)
+    chapters = 0
+    for at, beat in enumerate(beats):  # chapter cards for chapters after the first
+        heading = beat.get("chapter") if isinstance(beat, dict) else None
+        if isinstance(heading, str) and heading.strip():
+            chapters += 1
+            if chapters > 1 and not scenes[at].chapter and not scenes[at].title:
+                scenes[at] = dataclasses.replace(scenes[at], chapter=ChapterSpec(chapters, heading.strip()[:80]))
     title = data.get("title")
     if isinstance(title, str) and title.strip() and not any(sc.title for sc in scenes):
         at = min(1, len(scenes) - 1)  # right after the intro beat

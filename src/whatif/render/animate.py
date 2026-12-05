@@ -142,6 +142,9 @@ class BeatAnimator:
             front += hud.tracker_svg(self.scene.tracker, t)
         if self.scene.title:
             front += hud.title_svg(self.scene.title, t, self.title_length)
+        elif self.scene.chapter:
+            front += hud.chapter_svg(self.scene.chapter.number, self.scene.chapter.heading, t,
+                                     min(hud.CHAPTER_LENGTH, max(1.0, self.plan.duration - 0.2)))
         return _rsvg(cv.document(group(world, transform=camera) + front))
 
     def frame(self, t: float) -> bytes:

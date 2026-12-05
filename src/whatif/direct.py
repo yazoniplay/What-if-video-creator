@@ -309,6 +309,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     tracker = build_tracker(settings, title, beats, say) if title else None
     say(f"Stats box: {tracker['label'] + ' (' + tracker['unit'] + ')' if tracker else 'none'}")
     elapsed = 0.0
+    chapter_number = 0
     cast = build_cast(settings, beats, say)
     say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
     scenes: list[dict] = []
@@ -358,6 +359,12 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 scene["extras"] = extras
             if title and len(scenes) == min(1, len(beats) - 1):  # right after the intro
                 scene["title"] = title
+            heading = beat.get("chapter")
+            if isinstance(heading, str) and heading.strip() and len(scenes) > 0 and "title" not in scene:
+                chapter_number += 1
+                scene["chapter"] = {"number": chapter_number, "heading": heading.strip()}
+            elif isinstance(heading, str) and heading.strip():
+                chapter_number += 1  # chapter 1 opens the video, no card
             if tracker and len(scenes) >= 1:
                 value = choice.get("elapsed")
                 reached = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) \

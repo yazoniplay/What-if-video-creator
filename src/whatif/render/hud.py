@@ -80,3 +80,24 @@ def tracker_svg(tracker: TrackerSpec, t: float) -> str:
         out += el("text", name, x=x + 28 + 31 * len(_fmt(value * factor)) + 14, y=y + 206, font_size=26,
                   font_family=FONT, font_weight="600", fill="#9fb3b5")
     return group(out)
+
+
+CHAPTER_LENGTH = 2.8
+CHAPTER_WRAP = 30
+
+
+def chapter_svg(number: int, heading: str, t: float, duration: float = CHAPTER_LENGTH) -> str:
+    """A dark band sweeps in from the left with the chapter name, holds, then sweeps out."""
+    if t < 0 or t >= duration:
+        return ""
+    slide_in, slide_out = ease_out(t / 0.45), ease_in_out((t - (duration - 0.45)) / 0.45)
+    shift = -WIDTH * (1 - slide_in) - WIDTH * slide_out
+    lines = textwrap.wrap(" ".join(heading.split()), CHAPTER_WRAP, break_long_words=False)[:2] or [""]
+    band_h = 150 + 92 * len(lines)
+    top = HEIGHT / 2 - band_h / 2
+    body = rect(0, top, WIDTH, band_h, "#0b1214", opacity=0.9) + rect(0, top, WIDTH, 8, LIME) + rect(0, top + band_h - 8, WIDTH, 8, LIME)
+    body += el("text", f"CHAPTER {number}", x=120, y=top + 84, font_size=40, font_family=FONT, font_weight="700",
+               fill=LIME, letter_spacing=4)
+    body += "".join(el("text", ln, x=120, y=top + 84 + 96 * (i + 1), font_size=84, font_family=FONT, font_weight="800",
+                       fill="#ffffff", xml_space="preserve") for i, ln in enumerate(lines))
+    return group(body, transform=f"translate({shift:.1f} 0)")

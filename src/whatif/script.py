@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+import dataclasses
 from dataclasses import dataclass, field
 
 from whatif import llm
@@ -151,6 +152,7 @@ class Beat:
     setting: str
     characters: list[str]
     dialogue: list[dict[str, str]] = field(default_factory=list)
+    chapter: str | None = None  # heading of the chapter this beat opens, else None
 
 
 @dataclass(frozen=True)
@@ -344,6 +346,8 @@ def generate_script(
             "the target where the research allows. Never pad with repetition."
         )
         chapter_beats = _ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries)
+        if chapter_beats:  # the first beat carries the chapter heading, for the on-screen chapter card
+            chapter_beats[0] = dataclasses.replace(chapter_beats[0], chapter=chapter["heading"])
         all_beats.extend(chapter_beats)
         if checkpoint:
             checkpoint(Script(title, list(all_beats), list(all_sources)))

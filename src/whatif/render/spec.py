@@ -143,6 +143,18 @@ class TrackerSpec:
 
 
 @dataclass(frozen=True)
+class ChapterSpec:
+    number: int
+    heading: str
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "ChapterSpec | None":
+        if not isinstance(raw, dict) or not isinstance(raw.get("heading"), str) or not raw["heading"].strip():
+            return None
+        return cls(int(_number(raw.get("number"), 1, 1, 99)), raw["heading"].strip()[:80])
+
+
+@dataclass(frozen=True)
 class PropSpec:
     name: str
     x: float = 0.5
@@ -174,6 +186,7 @@ class SceneSpec:
     extras_count: int = 0  # 0 = the renderer's default for that kind
     title: str | None = None        # big title card shown at the start of this beat
     tracker: TrackerSpec | None = None
+    chapter: ChapterSpec | None = None  # chapter card shown at the start of this beat
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SceneSpec":
@@ -197,4 +210,5 @@ class SceneSpec:
             extras_count=int(_number(raw.get("extras_count"), 0, 0, 8)),
             title=str(raw["title"]).strip()[:90] if isinstance(raw.get("title"), str) and raw["title"].strip() else None,
             tracker=TrackerSpec.from_dict(raw.get("tracker")),
+            chapter=ChapterSpec.from_dict(raw.get("chapter")),
         )
