@@ -22,7 +22,8 @@ OUTFITS = ("#4f7cac", "#c05a5a", "#6aa56f", "#d6a441", "#8a6fb0", "#e08a4c", "#5
 PANTS = ("#243c43", "#3a3f58", "#5a4a3a", "#2e2e2e")
 HAIR_STYLES = ("short", "long", "bun", "cap", "short")
 
-DEFAULT_COUNT = {"students": 5, "crowd": 7, "passersby": 4, "family": 3}
+SEATED = ("students", "coworkers")
+DEFAULT_COUNT = {"students": 5, "coworkers": 3, "crowd": 7, "passersby": 4, "family": 3}
 MAX_COUNT = 10
 CLEARANCE = 0.1
 BACK_SCALE = 0.62
@@ -37,7 +38,7 @@ class Extra:
     kind: str
 
     def desk(self, ground: float, width: int, t: float) -> str:
-        return draw_prop("desk", self.spec.x * width, ground, self.spec.scale * 1.45, t) if self.kind == "students" else ""
+        return draw_prop("desk", self.spec.x * width, ground, self.spec.scale * 1.45, t) if self.kind in SEATED else ""
 
     def chair(self, ground: float, width: int, t: float) -> str:
         return draw_prop("chair", self.spec.x * width, ground, self.spec.scale * 1.6, t) if self.spec.seated else ""
@@ -45,10 +46,10 @@ class Extra:
     def state(self, t: float, width: int) -> CharAnim:
         """Pose and motion at `t` seconds into the beat."""
         s, p, seed = self.spec, self.phase, int(self.phase * 100)
-        if self.kind == "students":
-            # Mostly write; now and then a hand goes up, staggered across the room.
+        if self.kind in SEATED:
+            # Mostly write; students sometimes raise a hand, staggered across the room.
             cycle = (t * 0.22 + p) % 1.0
-            pose = "raise_hand" if cycle < 0.14 else "write"
+            pose = "raise_hand" if cycle < 0.14 and self.kind == "students" else "write"
             return anim.character_anim(pose=pose, scale=s.scale, x_fraction=s.x, width=width, t=t,
                                        entrance=None, talking=False, seed=seed, seated=True)
         if self.kind == "crowd":
@@ -86,7 +87,7 @@ def make_extras(scene: SceneSpec, seed: int) -> list[Extra]:
     blocked = [c.x for c in scene.characters] + [p.x for p in scene.props if p.layer == "back"]
     slots = [0.06 + 0.88 * (i + 0.5) / (count + 3) for i in range(count + 3)]
     free = [x for x in slots if all(abs(x - b) > CLEARANCE for b in blocked)]
-    xs = [x + (0.0 if kind == "students" else rng.uniform(-0.02, 0.02)) for x in free[:count]] or [slots[0]]
+    xs = [x + (0.0 if kind in SEATED else rng.uniform(-0.02, 0.02)) for x in free[:count]] or [slots[0]]
     people = []
     for i, x in enumerate(xs):
         scale = BACK_SCALE * rng.uniform(0.9, 1.08)
@@ -98,6 +99,6 @@ def make_extras(scene: SceneSpec, seed: int) -> list[Extra]:
             expression="happy" if kind in ("crowd", "family") else "neutral",
             outfit=rng.choice(OUTFITS), pants=rng.choice(PANTS), skin=rng.choice(SKINS),
             hair=rng.choice(HAIR_STYLES), hair_color=rng.choice(HAIRS),
-            seated=kind == "students", depth=0.6, travel=travel, extra=True)
+            seated=kind in SEATED, depth=0.6, travel=travel, extra=True)
         people.append(Extra(spec, rng.random(), kind))
     return people

@@ -81,3 +81,29 @@ def test_birthday_is_not_a_baby():
     from whatif.render.video import scene_for_beat
     scene = scene_for_beat({"narration": "Happy birthday to Mia", "characters": ["Mia"]}, 0)
     assert scene.characters[0].holding is None
+
+
+def test_props_must_fit_the_setting():
+    text = "Cutting sleep drives higher body mass"
+    assert not any(p["name"] in ("bed", "car") for p in scenery.guess_props(text, "office"))
+    assert scenery.guess_props("She went to sleep", "bedroom")[0]["name"] == "bed"
+
+
+def test_props_avoid_the_cast_and_alternate_sides():
+    left = scenery.guess_props("a trophy", "office", index=0, clear_of=[0.5])[0]["x"]
+    right = scenery.guess_props("a trophy", "office", index=1, clear_of=[0.5])[0]["x"]
+    assert left != right
+    crowded = scenery.guess_props("a trophy", "office", index=0, clear_of=[0.12, 0.3])[0]["x"]
+    assert abs(crowded - 0.12) > 0.13 and abs(crowded - 0.3) > 0.13
+
+
+def test_most_beats_get_background_people_but_not_all():
+    kinds = [scenery.guess_extras("Some narration.", "office", i) for i in range(6)]
+    assert kinds.count("coworkers") == 4 and kinds.count(None) == 2
+    assert scenery.guess_extras("Some narration.", "bedroom", 0) is None
+
+
+def test_coworkers_sit_at_desks():
+    scene = SceneSpec.from_dict({"setting": "office", "extras": "coworkers"})
+    people = extras.make_extras(scene, 7)
+    assert people and all(p.spec.seated for p in people)

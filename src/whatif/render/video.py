@@ -150,8 +150,8 @@ def scene_for_beat(beat: dict[str, Any], beat_index: int) -> SceneSpec:
     setting = scenery.guess_setting(setting_description) or scenery.guess_setting(combined) or "street"
     return SceneSpec(
         setting=setting,
-        props=tuple(p for p in (PropSpec.from_dict(r) for r in scenery.guess_props(combined, setting)) if p),
-        extras=scenery.guess_extras(combined, setting),
+        props=tuple(p for p in (PropSpec.from_dict(r) for r in scenery.guess_props(combined, setting, beat_index)) if p),
+        extras=scenery.guess_extras(combined, setting, beat_index),
         time_of_day=_time_of_day(str(beat.get("setting") or ""), beat_index),
         characters=_characters(beat, combined),
         caption=narration,

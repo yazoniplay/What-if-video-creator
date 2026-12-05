@@ -21,7 +21,7 @@ SETTINGS = (
     "hospital", "street", "classroom", "desert", "home", "office", "forest", "space",
     "kitchen", "bedroom", "playground", "park", "beach", "restaurant",
 )
-EXTRAS = ("students", "crowd", "passersby", "family")
+EXTRAS = ("students", "coworkers", "crowd", "passersby", "family")
 MAX_PROPS = 8
 MAX_CHARACTERS = 6
 

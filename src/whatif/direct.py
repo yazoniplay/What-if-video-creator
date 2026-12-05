@@ -66,7 +66,7 @@ Rules:
   balloons, a school scene is "classroom" with students, breakfast is "kitchen".
   "props" lists up to 3 objects the narration actually mentions or implies;
   use [] when none fit. "extras" adds background people: "students" in a
-  classroom, "crowd" for parties, sport or cheering, "passersby" on streets
+  classroom, "coworkers" in an office, "crowd" for parties, sport or cheering, "passersby" on streets
   and in parks, "family" at gatherings; null when the scene is intimate.
 - Vary the action: use clap, jump, cheer, dance, shrug, think, raise_hand,
   laugh, cry or write when the beat describes it, not only stand, wave or point.
@@ -221,18 +221,17 @@ def flat_words(text: str) -> list[str]:
     return re.sub(r"[^\w']+", " ", text.lower()).split()
 
 
-def _props(raw: Any, narration: str, setting: str) -> list[dict]:
+def _props(raw: Any, narration: str, setting: str, index: int = 0, clear_of: list[float] | None = None) -> list[dict]:
     """Model-chosen props when valid, otherwise what the narration implies."""
     names: list[str] = []
     if isinstance(raw, list):
         for item in raw:
             name = item.get("name") if isinstance(item, dict) else item
-            if isinstance(name, str) and name in PROPS and name not in names:
+            if isinstance(name, str) and name in PROPS and name not in names and scenery.fits(name, setting):
                 names.append(name)
     if not names:
-        return scenery.guess_props(narration, setting)
-    return [{"name": n, "x": scenery.SLOTS[i], "scale": 1.0, "layer": "back"}
-            for i, n in enumerate(names[:scenery.MAX_AUTO_PROPS])]
+        return scenery.guess_props(narration, setting, index, clear_of)
+    return scenery.place(names[:scenery.MAX_AUTO_PROPS], index, clear_of or [])
 
 
 def _layout(count: int) -> list[float]:
@@ -291,7 +290,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 people.append({
                     **{k: v for k, v in cast[name].items() if k != "voice"}, "name": name,
                     "x": round(x, 3),
-                    "facing": "right" if x < 0.5 else "left",
+                    "facing": ("right" if len(scenes) % 2 == 0 else "left") if len(names) == 1 else ("right" if x < 0.5 else "left"),
                     "pose": _pick(pick.get("pose"), POSES, scenery.guess_pose(narration) or "stand"),
                     "expression": _pick(pick.get("expression"), EXPRESSIONS, "neutral"),
                     "holding": _pick(pick.get("holding"), HOLDING, None),
@@ -309,11 +308,11 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 "time_of_day": _pick(choice.get("time_of_day"), ("day", "dusk", "night"), "day"),
                 "characters": people, "caption": caption, "highlight": highlight,
             }
-            scene["props"] = _props(choice.get("props"), narration, setting)
+            scene["props"] = _props(choice.get("props"), narration, setting, len(scenes), [p["x"] for p in people])
             if "extras" in choice and choice["extras"] is None:
                 extras = None
             else:
-                extras = _pick(choice.get("extras"), EXTRAS, scenery.guess_extras(narration, setting))
+                extras = _pick(choice.get("extras"), EXTRAS, scenery.guess_extras(narration, setting, len(scenes)))
             if extras:
                 scene["extras"] = extras
             counter = _valid_counter(choice.get("counter"), str(beat.get("narration", "")))
