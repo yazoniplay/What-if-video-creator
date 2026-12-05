@@ -17,7 +17,7 @@ import wave
 from pathlib import Path
 from typing import Any
 
-from whatif.render import animate, compose, scenery, timeline
+from whatif.render import animate, compose, scenery, sfx as sound, timeline
 from whatif.render.spec import ChapterSpec, CharacterSpec, PropSpec, SceneSpec
 
 FPS = 24
@@ -232,6 +232,7 @@ def render_video(
     timings: Path | None = None,
     fps: int = FPS,
     workers: int | None = None,
+    sfx: bool = True,
 ) -> Path:
     say = log or (lambda _message: None)
     ffmpeg = shutil.which("ffmpeg")
@@ -296,6 +297,12 @@ def render_video(
         for clip in clips:
             command.extend(["-i", str(clip)])
         command.extend(["-i", str(audio_path)])
+        audio_map = f"{len(clips)}:a:0"
+        if sfx:
+            cues = sound.events_for(plans)
+            effects = sound.render_track(cues, duration, work / "sfx.wav")
+            command.extend(["-i", str(effects)])
+            say(f"Sound effects: {len(cues)} cues mixed under the narration")
 
         filters: list[str] = []
         for index in range(len(clips)):
@@ -313,10 +320,13 @@ def render_video(
             )
             current = next_label
 
+        if sfx:  # narration at full volume, effects quietly underneath
+            filters.append(f"[{len(clips)}:a][{len(clips) + 1}:a]amix=inputs=2:weights='1 0.45':normalize=0:duration=first[aout]")
+            audio_map = "[aout]"
         command.extend([
             "-filter_complex", ";".join(filters),
             "-map", f"[{current}]",
-            "-map", f"{len(clips)}:a:0",
+            "-map", audio_map,
             "-t", f"{duration:.3f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-r", str(fps), "-pix_fmt", "yuv420p",

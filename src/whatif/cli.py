@@ -16,7 +16,7 @@ USAGE = (
     '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE] '
     '| whatif scenes SCRIPT.json [--timings FILE] [--directed FILE] [--out-dir DIR] '
     '| whatif direct SCRIPT.json [--out FILE] '
-    '| whatif video SCRIPT.json AUDIO.wav [--out FILE] [--directed FILE] [--timings FILE] [--fps N]'
+    '| whatif video SCRIPT.json AUDIO.wav [--out FILE] [--directed FILE] [--timings FILE] [--fps N] [--no-sfx]'
 )
 
 
@@ -119,6 +119,8 @@ def _scene(args: list[str]) -> int:
 def _video(args: list[str]) -> int:
     from whatif.render import video
 
+    sfx = "--no-sfx" not in args
+    args = [a for a in args if a != "--no-sfx"]
     try:
         out_value, args = _take_option(args, "--out")
         directed_value, args = _take_option(args, "--directed")
@@ -141,6 +143,7 @@ def _video(args: list[str]) -> int:
             directed=Path(directed_value) if directed_value else None,
             timings=Path(timings_value) if timings_value else None,
             fps=fps,
+            sfx=sfx,
         )
     except (OSError, video.VideoError) as error:
         print(f"Error: {error}", file=sys.stderr)
