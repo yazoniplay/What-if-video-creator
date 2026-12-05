@@ -21,7 +21,7 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from whatif.render import anim, extras
+from whatif.render import anim, extras, hud
 from whatif.render import shots as shotlib
 from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background, draw_dust
 from whatif.render.characters import draw_character
@@ -75,6 +75,7 @@ class BeatAnimator:
         self.seed = seed
         self.scene = plan.scene
         self.extras = extras.make_extras(self.scene, seed)
+        self.title_length = min(hud.TITLE_LENGTH, max(1.0, plan.duration - 0.2))
         self.order = sorted(range(len(self.scene.characters)), key=lambda i: self.scene.characters[i].scale)
         self.entrances = {}
         for i, ch in enumerate(self.scene.characters):
@@ -137,6 +138,10 @@ class BeatAnimator:
         front = draw_dust(t, WIDTH, HEIGHT, self.seed)
         if self.scene.counter:
             front += counter_svg(self.scene.counter, t)
+        if self.scene.tracker:
+            front += hud.tracker_svg(self.scene.tracker, t)
+        if self.scene.title:
+            front += hud.title_svg(self.scene.title, t, self.title_length)
         return _rsvg(cv.document(group(world, transform=camera) + front))
 
     def frame(self, t: float) -> bytes:
@@ -145,7 +150,7 @@ class BeatAnimator:
         view.alpha_composite(self._dynamic(t, box))
         view = view.convert("RGB")
         caption = self.plan.caption_at(t)
-        if caption:
+        if caption and not (self.scene.title and t < self.title_length):  # the title card owns the screen
             layer = caption_layer(caption.text, caption.highlight)
             fade = anim.clamp((t - caption.start) / CAPTION_POP)
             if fade < 1.0:

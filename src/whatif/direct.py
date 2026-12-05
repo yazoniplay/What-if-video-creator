@@ -18,7 +18,7 @@ from typing import Any
 from whatif import llm
 from whatif.config import Settings
 from whatif.render import scenery
-from whatif.render.spec import EXPRESSIONS, EXTRAS, HAIR, HOLDING, MAX_PROPS, POSES, SETTINGS, CharacterSpec
+from whatif.render.spec import EXPRESSIONS, EXTRAS, HAIR, HOLDING, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec
 from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
@@ -83,6 +83,23 @@ Rules:
   "clipboard" or "book" only when the beat clearly involves that object.""" % (
     "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS), "|".join(PROPS), "|".join(EXTRAS),
 )
+
+
+TRACKER_PROMPT = """You design the on-screen stats box of a "what if" explainer video. Given the
+video title and its beats, decide whether the story has ONE natural clock that
+runs through it, such as "DAYS WITHOUT SLEEP" for a video about never sleeping,
+"YEARS WITHOUT SUN" or "HOURS SINCE THE LAUNCH". Return ONLY a JSON object:
+{"tracker": {"label": "SHORT UPPERCASE LABEL", "unit": "%s"} | null}
+Use null when nothing sensible counts up over time (a one-off event, an
+explainer of a fact). The label is at most four words and names what is being
+counted, not the topic.""" % "|".join(UNITS)
+
+ELAPSED_RULE = """
+- The user message names a "Tracker". Add to each entry "elapsed": the total time
+  on that tracker, in its unit, reached by the END of the beat. Use a number only
+  when the narration states or clearly implies how much time has passed (for
+  example "by day three" is 3 in days, "after a week" is 7 in days); otherwise
+  null. Never decrease it and never invent a figure."""
 
 
 def _key(name: str) -> str:
@@ -178,13 +195,33 @@ def _parse_scenes(reply: str, count: int) -> list[dict]:
     return [row if isinstance(row, dict) else {} for row in rows]
 
 
-def _direct_batch(settings: Settings, batch: list[dict], log: Callable[[str], None]) -> list[dict]:
+def build_tracker(settings: Settings, title: str, beats: list[dict], log: Callable[[str], None]) -> dict | None:
+    """One small model call: is there a story clock worth showing, and what is it called?"""
+    outline = "\n".join(f"- {str(b.get('narration', ''))[:110]}" for b in beats[:24])
+    try:
+        raw = _ask(settings, TRACKER_PROMPT, f"Title: {title}\nBeats:\n{outline}",
+                   lambda reply: _extract_json(reply).get("tracker"))
+    except (ScriptError, llm.LLMError) as error:
+        log(f"Stats box skipped ({error})")
+        return None
+    if not isinstance(raw, dict) or not isinstance(raw.get("label"), str) or not raw["label"].strip():
+        return None
+    unit = raw.get("unit") if raw.get("unit") in UNITS else "days"
+    return {"label": raw["label"].strip().upper()[:28], "unit": unit}
+
+
+def _direct_batch(settings: Settings, batch: list[dict], log: Callable[[str], None],
+                  tracker: dict | None = None) -> list[dict]:
     lines = []
     for i, beat in enumerate(batch, start=1):
         names = ", ".join(beat.get("characters") or []) or "none"
         lines.append(f"{i}. setting: {beat.get('setting', '')} | characters: {names} | narration: {beat.get('narration', '')}")
+    prompt, user = SCENE_PROMPT, "\n".join(lines)
+    if tracker:
+        prompt += ELAPSED_RULE
+        user = f"Tracker: {tracker['label']} (unit: {tracker['unit']})\n" + user
     try:
-        return _ask(settings, SCENE_PROMPT, "\n".join(lines), lambda reply: _parse_scenes(reply, len(batch)))
+        return _ask(settings, prompt, user, lambda reply: _parse_scenes(reply, len(batch)))
     except (ScriptError, llm.LLMError) as error:
         log(f"Art direction failed for a batch of {len(batch)} beats ({error}); using keyword rules")
         return [{} for _ in batch]
@@ -268,6 +305,10 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     beats = script.get("beats")
     if not isinstance(beats, list) or not beats:
         raise ScriptError("Script has no beats")
+    title = str(script.get("title") or "").strip()
+    tracker = build_tracker(settings, title, beats, say) if title else None
+    say(f"Stats box: {tracker['label'] + ' (' + tracker['unit'] + ')' if tracker else 'none'}")
+    elapsed = 0.0
     cast = build_cast(settings, beats, say)
     say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
     scenes: list[dict] = []
@@ -276,7 +317,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     for offset in range(0, len(beats), BATCH_SIZE):
         batch = beats[offset:offset + BATCH_SIZE]
         say(f"Directing beats {offset + 1}-{offset + len(batch)} of {len(beats)}")
-        directed = _direct_batch(settings, batch, say)
+        directed = _direct_batch(settings, batch, say, tracker)
         for beat, choice in zip(batch, directed):
             narration = str(beat.get("narration", ""))
             names = [_key(n) for n in beat.get("characters") or [] if isinstance(n, str) and _key(n) in cast]
@@ -315,8 +356,19 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 extras = _pick(choice.get("extras"), EXTRAS, scenery.guess_extras(narration, setting, len(scenes)))
             if extras:
                 scene["extras"] = extras
+            if title and len(scenes) == min(1, len(beats) - 1):  # right after the intro
+                scene["title"] = title
+            if tracker and len(scenes) >= 1:
+                value = choice.get("elapsed")
+                reached = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) \
+                    and elapsed <= value < 1e6 else elapsed
+                scene["tracker"] = {**tracker, "from": elapsed, "to": reached}
+                elapsed = reached
             counter = _valid_counter(choice.get("counter"), str(beat.get("narration", "")))
             if counter:
                 scene["counter"] = counter
             scenes.append(scene)
+    if not any(sc.get("tracker", {}).get("to") for sc in scenes):  # the story never states elapsed time
+        for sc in scenes:
+            sc.pop("tracker", None)
     return {"cast": [{**c, "name": n} for n, c in cast.items()], "scenes": scenes}

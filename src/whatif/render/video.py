@@ -7,6 +7,7 @@ with the mixed-voice WAV.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import shutil
@@ -243,6 +244,10 @@ def render_video(
 
     duration = _audio_duration(audio_path)
     scenes, speaker_names = _load_scenes(beats, directed)
+    title = data.get("title")
+    if isinstance(title, str) and title.strip() and not any(sc.title for sc in scenes):
+        at = min(1, len(scenes) - 1)  # right after the intro beat
+        scenes[at] = dataclasses.replace(scenes[at], title=title.strip()[:90])
     if timings is None and audio_path.with_suffix(".timestamps.json").exists():
         timings = audio_path.with_suffix(".timestamps.json")
     segments = _load_segments(timings)

@@ -39,7 +39,7 @@ def test_directs_scenes_and_maps_voices(monkeypatch):
         {"setting": "hospital", "time_of_day": "night",
          "characters": [{"name": "Mother", "pose": "hands_on_head", "expression": "worried"}]},
         {"setting": "street", "time_of_day": "dusk", "characters": [{"name": "Father", "pose": "moonwalk"}]}]}
-    _model(monkeypatch, [json.dumps(cast), json.dumps(scenes)])
+    _model(monkeypatch, [json.dumps({"tracker": None}), json.dumps(cast), json.dumps(scenes)])
     out = direct.direct_scenes(_settings(), SCRIPT)
     assert {c["name"]: c["voice"] for c in out["cast"]} == {"MOTHER": "girl_1", "FATHER": "boy_1"}
     first, second = out["scenes"]
@@ -53,7 +53,7 @@ def test_directs_scenes_and_maps_voices(monkeypatch):
 
 
 def test_falls_back_when_model_output_is_unusable(monkeypatch):
-    _model(monkeypatch, ["nope"] * 4)
+    _model(monkeypatch, ["nope"] * 8)
     logs: list[str] = []
     out = direct.direct_scenes(_settings(), SCRIPT, log=logs.append)
     assert [s["setting"] for s in out["scenes"]] == ["hospital", "street"]
@@ -72,7 +72,7 @@ def test_caption_uses_the_clause_with_the_emphasis():
 
 
 def test_labels_return_when_the_setting_changes(monkeypatch):
-    _model(monkeypatch, ["nope"] * 4)
+    _model(monkeypatch, ["nope"] * 8)
     script = {"beats": [
         {"narration": "A.", "setting": "kitchen", "characters": ["Mom"]},
         {"narration": "B.", "setting": "kitchen", "characters": ["Mom"]},
@@ -110,7 +110,7 @@ def test_counter_is_kept_only_when_its_number_is_in_the_narration(monkeypatch):
     counter = {"label": "WORDS LEARNED", "from": 0, "to": 1259}
     scenes = {"scenes": [{"setting": "home", "counter": counter, "characters": []},
                          {"setting": "home", "counter": counter, "characters": []}]}
-    _model(monkeypatch, [json.dumps(cast), json.dumps(scenes)])
+    _model(monkeypatch, [json.dumps({"tracker": None}), json.dumps(cast), json.dumps(scenes)])
     out = direct.direct_scenes(_settings(), script)["scenes"]
     assert out[0]["counter"]["to"] == 1259.0
     assert "counter" not in out[1]  # number not stated in the narration: dropped

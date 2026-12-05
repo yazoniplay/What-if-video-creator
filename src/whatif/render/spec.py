@@ -116,6 +116,32 @@ class CounterSpec:
         return cls(raw["label"].strip().upper()[:24], start, end)
 
 
+UNITS = ("seconds", "minutes", "hours", "days", "weeks", "months", "years")
+
+
+@dataclass(frozen=True)
+class TrackerSpec:
+    """A stats box that counts a story clock, e.g. DAYS WITHOUT SLEEP 2 -> 3.
+    Related figures (the same time in hours, say) are calculated when drawn."""
+
+    label: str
+    unit: str
+    start: float
+    end: float
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "TrackerSpec | None":
+        if not isinstance(raw, dict) or not isinstance(raw.get("label"), str) or not raw["label"].strip():
+            return None
+        try:
+            start, end = float(raw.get("from", 0)), float(raw["to"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not (0 <= start < 1e9 and 0 <= end < 1e9) or end < start:
+            return None
+        return cls(raw["label"].strip().upper()[:28], _pick(raw.get("unit"), UNITS, "days"), start, end)
+
+
 @dataclass(frozen=True)
 class PropSpec:
     name: str
@@ -146,6 +172,8 @@ class SceneSpec:
     props: tuple[PropSpec, ...] = field(default_factory=tuple)
     extras: str | None = None       # one of EXTRAS: background characters
     extras_count: int = 0  # 0 = the renderer's default for that kind
+    title: str | None = None        # big title card shown at the start of this beat
+    tracker: TrackerSpec | None = None
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SceneSpec":
@@ -167,4 +195,6 @@ class SceneSpec:
             if isinstance(raw.get("props"), list) else (),
             extras=_pick(raw.get("extras"), EXTRAS, None),
             extras_count=int(_number(raw.get("extras_count"), 0, 0, 8)),
+            title=str(raw["title"]).strip()[:90] if isinstance(raw.get("title"), str) and raw["title"].strip() else None,
+            tracker=TrackerSpec.from_dict(raw.get("tracker")),
         )
