@@ -22,8 +22,9 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 from whatif.render import anim
+from whatif.render import shots as shotlib
 from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background, draw_dust
-from whatif.render.characters import draw_character
+from whatif.render.characters import Drawn, draw_character
 from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, _label, counter_svg
 from whatif.render.spec import CharacterSpec
 from whatif.render.svg import Canvas, el, group, rect
@@ -80,36 +81,59 @@ class BeatAnimator:
                 self.entrances[i] = anim.entrance_for(ch.x, WIDTH)
         xs = [c.x for c in self.scene.characters]
         self.focus = sum(xs) / len(xs) if xs else 0.5
-        self.background = static_background(self.scene.setting, self.scene.time_of_day, seed)
+        self.background = static_background(self.scene.setting, self.scene.time_of_day, seed).convert("RGB")
 
-    def _dynamic(self, t: float) -> Image.Image:
+    def _box(self, t: float) -> tuple[float, float, float, float]:
+        shot = shotlib.shot_at(self.plan.shots, t)
+        target, char_h = None, HEIGHT * 0.44
+        if shot.target is not None and shot.target < len(self.scene.characters):
+            ch = self.scene.characters[shot.target]
+            char_h = HEIGHT * 0.44 * ch.scale
+            target = (ch.x * WIDTH, HEIGHT * (FLOOR + 0.15))
+        elif self.scene.characters:
+            target = (self.focus * WIDTH, HEIGHT * (FLOOR + 0.15))
+        return anim.shot_box(shot.framing, t - shot.start, shot.end - shot.start,
+                             self.plan.shots.index(shot), target, char_h, WIDTH, HEIGHT)
+
+    def _dynamic(self, t: float, box: tuple[float, float, float, float]) -> Image.Image:
+        """Moving layer in screen space: the world is drawn through the camera
+        transform (so close-ups stay sharp vector art); labels, dust and counters
+        are drawn on screen afterwards."""
         cv = Canvas(WIDTH, HEIGHT)
+        left, top, right, _ = box
+        zoom = WIDTH / (right - left)
         ground = HEIGHT * (FLOOR + 0.15)
         ambient = draw_ambient(self.scene.setting, self.scene.time_of_day, t, WIDTH, HEIGHT, self.seed)
-        body = group(ambient, filter=cv.blur(BG_BLUR * 0.6)) if ambient else ""
+        world = group(ambient, filter=cv.blur(BG_BLUR * 0.6)) if ambient else ""
         labels = []
+        framing = shotlib.shot_at(self.plan.shots, t).framing
         for i in self.order:
             ch = self.scene.characters[i]
             state = anim.character_anim(
                 pose=ch.pose, scale=ch.scale, x_fraction=ch.x, width=WIDTH, t=t,
                 entrance=self.entrances.get(i), talking=self.plan.speaking(ch.name, t),
                 seed=_seed_for(ch, i))
-            body += el("ellipse", cx=ch.x * WIDTH + state.dx, cy=ground, rx=70 * ch.scale,
-                       ry=12 * ch.scale, fill="#000", opacity=0.28)
+            world += el("ellipse", cx=ch.x * WIDTH + state.dx, cy=ground, rx=70 * ch.scale,
+                        ry=12 * ch.scale, fill="#000", opacity=0.28)
             drawn = draw_character(cv, ch, WIDTH, HEIGHT, ground, anim=state)
-            body += drawn.body
-            if ch.label and LABEL_EDGE < drawn.head_x < WIDTH - LABEL_EDGE:
-                labels.append(_label(cv, ch.label, drawn, avoid_top=30))
+            world += drawn.body
+            if ch.label and framing in ("wide", "medium"):
+                on_screen = Drawn(
+                    body="", head_x=(drawn.head_x - left) * zoom, head_y=(drawn.head_y - top) * zoom,
+                    head_r=drawn.head_r * zoom, top_y=(drawn.top_y - top) * zoom)
+                if LABEL_EDGE < on_screen.head_x < WIDTH - LABEL_EDGE and 0 < on_screen.top_y < HEIGHT:
+                    labels.append(_label(cv, ch.label, on_screen, avoid_top=30))
+        camera = f"scale({zoom:.5f}) translate({-left:.2f} {-top:.2f})"
         front = draw_dust(t, WIDTH, HEIGHT, self.seed)
         if self.scene.counter:
             front += counter_svg(self.scene.counter, t)
-        return _rsvg(cv.document(body + front + "".join(labels)))
+        return _rsvg(cv.document(group(world, transform=camera) + front + "".join(labels)))
 
     def frame(self, t: float) -> bytes:
-        canvas = self.background.copy()
-        canvas.alpha_composite(self._dynamic(t))
-        box = anim.camera_box(t, self.plan.duration, self.plan.index, self.focus, WIDTH, HEIGHT)
-        view = canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.BILINEAR, box=box)
+        box = self._box(t)
+        view = self.background.resize((WIDTH, HEIGHT), Image.BILINEAR, box=box).convert("RGBA")
+        view.alpha_composite(self._dynamic(t, box))
+        view = view.convert("RGB")
         caption = self.plan.caption_at(t)
         if caption:
             layer = caption_layer(caption.text, caption.highlight)

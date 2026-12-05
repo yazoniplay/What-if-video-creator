@@ -134,3 +134,33 @@ def camera_box(t: float, duration: float, beat_index: int, focus_x: float,
     left = clamp(cx - view_w / 2, 0, width - view_w)
     top = clamp(cy - view_h / 2, 0, height - view_h)
     return left, top, left + view_w, top + view_h
+
+
+# Framing: zoom level and the point on the character the camera centres on, as a
+# fraction of the character's height above the ground.
+_FRAMING = {
+    "medium": (1.9, 2.05, 0.55),
+    "closeup": (3.4, 3.75, 0.87),
+    "feet": (3.0, 3.25, 0.10),
+}
+
+
+def shot_box(framing: str, t: float, duration: float, shot_index: int, target_xy: tuple[float, float] | None,
+             char_height: float, width: int, height: int) -> tuple[float, float, float, float]:
+    """Crop window for a shot. Wide shots drift in or out; others hold a character."""
+    k = ease_in_out(t / max(duration, 0.001))
+    if framing == "wide" or target_xy is None:
+        z0, z1 = (1.0, 1.07) if shot_index % 2 == 0 else (1.07, 1.0)
+        z = z0 + (z1 - z0) * k
+        cx, cy = width / 2, height / 2
+        if target_xy is not None:
+            cx += (target_xy[0] - cx) * 0.2
+    else:
+        z0, z1, up = _FRAMING[framing]
+        z = z0 + (z1 - z0) * k
+        cx = target_xy[0] + 12.0 * (k - 0.5) * (1 if shot_index % 2 == 0 else -1)
+        cy = target_xy[1] - up * char_height
+    view_w, view_h = width / z, height / z
+    left = clamp(cx - view_w / 2, 0, width - view_w)
+    top = clamp(cy - view_h / 2, 0, height - view_h)
+    return left, top, left + view_w, top + view_h

@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from whatif.render import shots as shotlib
 from whatif.render.spec import SceneSpec
 
 MAX_CHUNK_WORDS = 6
@@ -46,6 +47,7 @@ class BeatPlan:
     talks: list[Talk] = field(default_factory=list)
     # Names on screen in the previous beat of the same place; they do not walk in again.
     present_before: frozenset[str] = frozenset()
+    shots: list[shotlib.Shot] = field(default_factory=list)
 
     def speaking(self, name: str | None, t: float) -> bool:
         return bool(name) and any(k.name == name and k.start <= t < k.end for k in self.talks)
@@ -172,6 +174,9 @@ def build_plans(
                 plan.talks.append(Talk(names.get(speaker, speaker.upper()), offset, offset + duration))
         plan.captions.sort(key=lambda c: c.start)
         plan.captions = _trim_overlaps(plan.captions)
+        index_of = {c.name: i for i, c in enumerate(scene.characters) if c.name}
+        talks = [(index_of[k.name], k.start, k.end) for k in plan.talks if k.name in index_of]
+        plan.shots = shotlib.plan_shots(plan.duration, [c.start for c in plan.captions], talks, len(scene.characters))
         plans.append(plan)
         previous = frozenset(c.name for c in scene.characters if c.name)
         previous_setting = scene.setting
