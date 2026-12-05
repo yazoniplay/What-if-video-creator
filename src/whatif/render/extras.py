@@ -24,6 +24,7 @@ HAIR_STYLES = ("short", "long", "bun", "cap", "short")
 
 DEFAULT_COUNT = {"students": 5, "crowd": 7, "passersby": 4, "family": 3}
 MAX_COUNT = 10
+CLEARANCE = 0.1
 BACK_SCALE = 0.62
 BACK_GROUND = 0.945      # fraction of the main ground line (higher on screen = further back)
 CROWD_POSES = ("cheer", "clap", "jump", "cheer", "clap")
@@ -36,7 +37,10 @@ class Extra:
     kind: str
 
     def desk(self, ground: float, width: int, t: float) -> str:
-        return draw_prop("desk", self.spec.x * width, ground, self.spec.scale * 1.05, t) if self.kind == "students" else ""
+        return draw_prop("desk", self.spec.x * width, ground, self.spec.scale * 1.45, t) if self.kind == "students" else ""
+
+    def chair(self, ground: float, width: int, t: float) -> str:
+        return draw_prop("chair", self.spec.x * width, ground, self.spec.scale * 1.6, t) if self.spec.seated else ""
 
     def state(self, t: float, width: int) -> CharAnim:
         """Pose and motion at `t` seconds into the beat."""
@@ -78,10 +82,11 @@ def make_extras(scene: SceneSpec, seed: int) -> list[Extra]:
         return []
     rng = random.Random(f"{seed}:{kind}:{scene.setting}")
     count = max(1, min(MAX_COUNT, scene.extras_count or DEFAULT_COUNT[kind]))
-    if kind == "students":
-        xs = [0.1 + 0.8 * (i + 0.5) / count for i in range(count)]
-    else:
-        xs = [0.06 + 0.88 * (i + rng.uniform(0.2, 0.8)) / count for i in range(count)]
+    # Keep clear of the cast and of props so nobody stands inside a cake table.
+    blocked = [c.x for c in scene.characters] + [p.x for p in scene.props if p.layer == "back"]
+    slots = [0.06 + 0.88 * (i + 0.5) / (count + 3) for i in range(count + 3)]
+    free = [x for x in slots if all(abs(x - b) > CLEARANCE for b in blocked)]
+    xs = [x + (0.0 if kind == "students" else rng.uniform(-0.02, 0.02)) for x in free[:count]] or [slots[0]]
     people = []
     for i, x in enumerate(xs):
         scale = BACK_SCALE * rng.uniform(0.9, 1.08)

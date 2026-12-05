@@ -118,6 +118,7 @@ class BeatAnimator:
             sp = person.spec
             world += el("ellipse", cx=sp.x * WIDTH + state.dx, cy=back_ground, rx=70 * sp.scale,
                         ry=12 * sp.scale, fill="#000", opacity=0.2)
+            world += person.chair(back_ground, WIDTH, t)
             world += draw_character(cv, sp, WIDTH, HEIGHT, back_ground, anim=state).body
             world += person.desk(back_ground, WIDTH, t)
         for i in self.order:
@@ -128,6 +129,8 @@ class BeatAnimator:
                 seed=_seed_for(ch, i), seated=ch.seated)
             world += el("ellipse", cx=ch.x * WIDTH + state.dx, cy=ground, rx=70 * ch.scale,
                         ry=12 * ch.scale, fill="#000", opacity=0.28)
+            if ch.seated:
+                world += draw_prop("chair", ch.x * WIDTH + state.dx, ground, ch.scale * 1.6, t)
             drawn = draw_character(cv, ch, WIDTH, HEIGHT, ground, anim=state)
             world += drawn.body
             if ch.label and framing in ("wide", "medium"):
