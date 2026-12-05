@@ -515,3 +515,135 @@ def draw_weather(kind: str, t: float, w: int, h: int, seed: int = 7) -> str:
             x = x0 + 26 * math.sin(t * 0.9 + phase)
             out += circle(x, y, size, "#ffffff", opacity=0.85)
     return group(out)
+
+
+# ------------------------------------------------------------- more places
+_PALETTES.update({
+    "laboratory": dict(wall="#6f8a90", floor="#2f3a40", trim="#5a767c"),
+    "library": dict(wall="#7a5f48", floor="#3a2f28", trim="#5e4836"),
+    "store": dict(wall="#8a9fb0", floor="#3c4148", trim="#6f8394"),
+    "gym": dict(wall="#5e6a78", floor="#34363a", trim="#4a5562"),
+})
+
+
+def laboratory(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["laboratory"], tod)
+    body += rect(w * 0.08, h * 0.12, w * 0.2, h * 0.16, "#10181c", rx=8, stroke="#9fb3b5", stroke_width=5)
+    body += path(f"M{w * 0.1:.0f},{h * 0.22:.0f} l{w * 0.03:.0f},-{h * 0.05:.0f} l{w * 0.03:.0f},{h * 0.07:.0f} l{w * 0.03:.0f},-{h * 0.09:.0f} l{w * 0.03:.0f},{h * 0.06:.0f} l{w * 0.03:.0f},-{h * 0.02:.0f}",
+                 "none", stroke="#6fe08c", stroke_width=5, stroke_linejoin="round")
+    body += rect(w * 0.55, h * 0.14, w * 0.38, h * 0.014, "#b9c4c8") + rect(w * 0.55, h * 0.27, w * 0.38, h * 0.014, "#b9c4c8")
+    for i, color in enumerate(("#6fb6e0", "#e0a06f", "#8fe0a0", "#e06f9a", "#c0a0f0", "#e0d46f", "#6fe0d4")):
+        x = w * (0.57 + i * 0.05)
+        body += rect(x, h * 0.095, w * 0.022, h * 0.045, color, rx=3, opacity=0.9) + rect(x, h * 0.215, w * 0.022, h * 0.055, color, rx=3, opacity=0.9)
+    body += rect(0, fy - h * 0.14, w, h * 0.04, tint("#aab6ba", tod)) + rect(0, fy - h * 0.1, w, h * 0.1, tint("#46555b", tod))
+    for i in range(5):
+        x = w * (0.08 + i * 0.2)
+        body += path(f"M{x:.0f},{fy - h * 0.14:.0f} l{w * 0.012:.0f},-{h * 0.07:.0f} h{w * 0.01:.0f} l{w * 0.012:.0f},{h * 0.07:.0f} Z", "#cfe6ee", opacity=0.55)
+        body += rect(x + w * 0.05, fy - h * 0.19, w * 0.045, h * 0.05, "#2b3a40", rx=4) + rect(x + w * 0.056, fy - h * 0.184, w * 0.033, h * 0.032, "#7fc4ff", rx=3)
+    return body
+
+
+def library(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["library"], tod)
+    colors = ("#a8474a", "#4a7a9a", "#d9b44a", "#5f8f6a", "#8a6fb0", "#c0764a", "#4f5a6a")
+    for col in range(4):
+        sx = w * (0.02 + col * 0.25)
+        body += rect(sx, h * 0.05, w * 0.2, fy - h * 0.05, tint("#4a3626", tod), rx=4)
+        for row in range(5):
+            ry = h * 0.07 + row * (fy - h * 0.1) / 5
+            body += rect(sx + 6, ry + (fy - h * 0.1) / 5 - 8, w * 0.2 - 12, 8, tint("#6b5038", tod))
+            x = sx + 10
+            while x < sx + w * 0.2 - 22:
+                bw, bh = rng.uniform(10, 20), rng.uniform(0.6, 0.95) * ((fy - h * 0.1) / 5 - 16)
+                body += rect(x, ry + (fy - h * 0.1) / 5 - 8 - bh, bw, bh, tint(rng.choice(colors), tod), rx=1)
+                x += bw + 2
+    body += rect(w * 0.46, fy - h * 0.2, 12, h * 0.2, "#8a6a4a") + rect(w * 0.54, fy - h * 0.2, 12, h * 0.2, "#8a6a4a")
+    return body
+
+
+def store(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["store"], tod)
+    body += rect(w * 0.3, h * 0.05, w * 0.4, h * 0.08, "#c0463f", rx=10) + rect(w * 0.32, h * 0.065, w * 0.36, h * 0.05, "#f4efe6", rx=6, opacity=0.9)
+    colors = ("#e0554a", "#e0b04a", "#6fae5a", "#4a8ac0", "#c06fa0", "#f4efe6")
+    for shelf in range(3):
+        y = h * (0.22 + shelf * 0.14)
+        body += rect(0, y + h * 0.1, w, 8, tint("#8a8f98", tod))
+        x = w * 0.02
+        while x < w * 0.98:
+            bw, bh = rng.uniform(28, 52), rng.uniform(0.04, 0.095) * h
+            body += rect(x, y + h * 0.1 - bh, bw, bh, tint(rng.choice(colors), tod), rx=4)
+            x += bw + rng.uniform(4, 12)
+    body += rect(0, fy - h * 0.05, w, h * 0.05, tint("#2f3338", tod))
+    return body
+
+
+def gym(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["gym"], tod)
+    body += rect(w * 0.05, h * 0.1, w * 0.4, h * 0.3, "#9fb6c8", opacity=0.45, rx=6, stroke="#cfd8e0", stroke_width=5)
+    body += rect(w * 0.55, h * 0.12, w * 0.4, h * 0.012, "#c85a54") + rect(w * 0.55, h * 0.2, w * 0.4, h * 0.012, "#c85a54")
+    for i in range(7):
+        x = w * (0.57 + i * 0.055)
+        body += rect(x, h * 0.13, w * 0.012, h * 0.06, "#2b2f36") + circle(x + w * 0.006, h * 0.125, h * 0.022, "#2b2f36") + rect(x, h * 0.21, w * 0.012, h * 0.06, "#2b2f36")
+    body += rect(w * 0.55, fy - h * 0.18, w * 0.4, h * 0.02, "#8a8f98") + rect(w * 0.57, fy - h * 0.18, 10, h * 0.18, "#8a8f98") + rect(w * 0.91, fy - h * 0.18, 10, h * 0.18, "#8a8f98")
+    body += rect(w * 0.51, fy - h * 0.2, w * 0.48, 10, "#2b2f36", rx=5) + circle(w * 0.52, fy - h * 0.2 + 5, h * 0.045, "#2b2f36") + circle(w * 0.98, fy - h * 0.2 + 5, h * 0.045, "#2b2f36")
+    for i in range(6):
+        body += rect(i * w / 6, fy, 4, h - fy, tint("#2a2c30", tod))
+    return body
+
+
+def station(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng, 0.5)
+    body += rect(0, h * 0.34, w, h * 0.2, tint("#4a5360", tod))  # train
+    for i in range(7):
+        body += rect(w * (0.03 + i * 0.14), h * 0.38, w * 0.1, h * 0.08, tint("#bcd0e0", tod), rx=6)
+    body += rect(0, h * 0.5, w, h * 0.04, tint("#c0463f", tod))
+    body += rect(0, h * 0.54, w, fy - h * 0.54, tint("#2f343b", tod))  # tracks bed
+    for i in range(9):
+        body += rect(i * w / 8 - 20, h * 0.6, 40, h * 0.012, tint("#6a5a48", tod))
+    body += rect(0, fy - h * 0.02, w, h * 0.03, "#e0b94a") + rect(0, fy + h * 0.01, w, h - fy, tint("#555c66", tod))
+    for x in (0.2, 0.78):
+        body += rect(w * x, 0, w * 0.035, fy, tint("#3a4048", tod))
+    body += circle(w * 0.2 + w * 0.0175, h * 0.12, h * 0.05, "#f4efe6", stroke="#2b2f36", stroke_width=5)
+    return body
+
+
+def rooftop(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng, 0.8)
+    x = 0.0
+    while x < w:
+        bw, bh = rng.uniform(70, 150), rng.uniform(0.15, 0.4) * h
+        body += rect(x, fy - h * 0.1 - bh, bw, bh + h * 0.1, tint(rng.choice(("#46566a", "#3c4a5c", "#52627a")), tod))
+        if tod != "day":
+            for wy in range(int(fy - h * 0.08 - bh), int(fy - h * 0.12), 36):
+                for wx in range(int(x + 10), int(x + bw - 14), 26):
+                    if rng.random() < 0.4:
+                        body += rect(wx, wy, 12, 16, "#ffd98a", opacity=0.8)
+        x += bw + rng.uniform(-10, 14)
+    body += rect(0, fy - h * 0.06, w, h * 0.08, tint("#6a727c", tod)) + rect(0, fy + h * 0.02, w, h - fy, tint("#4a4f57", tod))
+    body += rect(w * 0.82, fy - h * 0.46, 8, h * 0.4, tint("#2b2f36", tod)) + circle(w * 0.82 + 4, fy - h * 0.46, 10, "#d64545")
+    return body
+
+
+def arctic(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng, 0.7)
+    for i, (bx, bh) in enumerate(((0.1, 0.34), (0.35, 0.44), (0.62, 0.3), (0.86, 0.38))):
+        px = w * bx
+        body += el_poly([f"{px - w * 0.14:.0f},{fy:.0f}", f"{px:.0f},{fy - h * bh:.0f}", f"{px + w * 0.14:.0f},{fy:.0f}"], tint("#b8cde0", tod))
+        body += el_poly([f"{px - w * 0.04:.0f},{fy - h * bh * 0.72:.0f}", f"{px:.0f},{fy - h * bh:.0f}", f"{px + w * 0.04:.0f},{fy - h * bh * 0.72:.0f}"], tint("#f4f8fc", tod))
+    body += rect(0, fy - h * 0.02, w, h - fy + h * 0.02, cv.linear([(0, tint("#eaf2f8", tod)), (1, tint("#b9cde0", tod))]))
+    for i in range(5):
+        body += ellipse(w * (0.1 + i * 0.2), fy + h * (0.05 + (i % 2) * 0.05), w * 0.12, h * 0.012, tint("#a9bfd6", tod), opacity=0.6)
+    return body
+
+
+BACKGROUNDS.update({"laboratory": laboratory, "library": library, "store": store, "gym": gym,
+                    "station": station, "rooftop": rooftop, "arctic": arctic})
+OUTDOOR = OUTDOOR + ("station", "rooftop", "arctic")
+WINDOWS["laboratory"] = (0.08, 0.12, 0.2, 0.16)

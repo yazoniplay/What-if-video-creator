@@ -20,6 +20,7 @@ HOLDING = (None, "baby", "clipboard", "book", "mug", "phone")
 SETTINGS = (
     "hospital", "street", "classroom", "desert", "home", "office", "forest", "space",
     "kitchen", "bedroom", "playground", "park", "beach", "restaurant",
+    "laboratory", "library", "store", "gym", "station", "rooftop", "arctic",
 )
 WEATHER = ("rain", "snow")
 EXTRAS = ("students", "coworkers", "crowd", "passersby", "family")
