@@ -73,14 +73,11 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
-      - name: Render sample scenes
-        run: |
-          for scene in examples/*.json; do
-            whatif scene "$scene" --out "output/scenes/$(basename "$scene" .json).png"
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - name: Upload the final video
+        if: inputs.generate_voice
+        uses: actions/upload-artifact@v4
         with:
           name: what-if-video
-          path: output/
-          if-no-files-found: ignore
+          path: output/final.mp4
+          if-no-files-found: error
+          compression-level: 0  # an MP4 is already compressed
