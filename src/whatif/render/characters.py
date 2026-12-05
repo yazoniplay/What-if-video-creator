@@ -186,6 +186,15 @@ def _held(kind: str | None, H: float, color: str) -> str:
     if kind == "book":
         return rect(0.03 * H, -0.60 * H, 0.09 * H, 0.065 * H, color, rx=0.006 * H) + rect(
             0.03 * H, -0.60 * H + 0.052 * H, 0.09 * H, 0.013 * H, lighten(color, 0.7))
+    if kind == "mug":
+        x, y = 0.05 * H, -0.60 * H
+        return (rect(x, y, 0.055 * H, 0.06 * H, "#f4efe6", rx=0.01 * H, stroke="#bdb5a6", stroke_width=0.004 * H)
+                + el("path", d=f"M{x + 0.055 * H:.1f},{y + 0.012 * H:.1f} q{0.03 * H:.1f},{0.004 * H:.1f} 0,{0.032 * H:.1f}",
+                     fill="none", stroke="#f4efe6", stroke_width=0.008 * H, stroke_linecap="round"))
+    if kind == "phone":
+        x, y = 0.045 * H, -0.62 * H
+        return (rect(x, y, 0.05 * H, 0.09 * H, "#1c1f24", rx=0.008 * H)
+                + rect(x + 0.004 * H, y + 0.007 * H, 0.042 * H, 0.076 * H, "#7fc4ff", rx=0.005 * H))
     return ""
 
 

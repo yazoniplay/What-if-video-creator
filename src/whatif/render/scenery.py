@@ -31,6 +31,12 @@ PROP_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("cake", ("birthday", "cake", "candle", "candles")),
     ("balloons", ("balloon", "balloons", "party", "celebrate", "celebration")),
     ("gift", ("gift", "gifts", "present", "presents")),
+    ("alarm_clock", ("alarm", "wake up", "wakes up", "snooze", "oversleep", "overslept")),
+    ("wall_clock", ("clock", "o'clock", "midnight", "hours pass", "deadline", "late at night")),
+    ("hourglass", ("hourglass", "running out of time", "countdown", "timer", "ticking")),
+    ("coffee", ("coffee", "caffeine", "espresso", "energy drink", "tea")),
+    ("calendar", ("calendar", "schedule", "weeks", "months", "day three", "day four", "day five")),
+    ("lightbulb", ("idea", "insight", "eureka", "realize", "realise", "breakthrough")),
     ("trophy", ("trophy", "champion", "winner", "medal")),
     ("podium", ("podium", "speech", "keynote", "stage")),
     ("campfire", ("campfire", "camping", "bonfire")),
@@ -100,6 +106,20 @@ def guess_setting(text: str) -> str | None:
     return None
 
 
+HOLD_RULES = (
+    ("mug", ("coffee", "caffeine", "espresso", "tea", "mug")),
+    ("phone", ("phone", "smartphone", "texting", "scrolling", "notification", "message", "smartwatch")),
+)
+
+
+def guess_holding(text: str) -> str | None:
+    lowered = text.lower()
+    for item, words in HOLD_RULES:
+        if _has(lowered, words):
+            return item
+    return None
+
+
 def guess_pose(text: str) -> str | None:
     lowered = text.lower()
     for pose, words in POSE_RULES:
@@ -123,6 +143,9 @@ PROP_SETTINGS: dict[str, tuple[str, ...]] = {
     "ball": ("playground", "park", "beach"), "umbrella": ("beach", "street", "park"),
     "trophy": ("office", "classroom", "home", "playground", "street"),
     "flag": ("office", "classroom", "street", "park"), "table": INDOOR, "chair": INDOOR, "desk": ("classroom", "office"),
+    "alarm_clock": ("bedroom", "home", "office"), "wall_clock": INDOOR, "coffee": ("kitchen", "office", "restaurant", "home"),
+    "hourglass": INDOOR + ("street", "park"), "calendar": ("office", "classroom", "home", "kitchen", "bedroom"),
+    "lightbulb": INDOOR,
     "lamp": INDOOR, "plant": INDOOR, "blocks": ("home", "classroom", "playground", "bedroom"),
 }
 

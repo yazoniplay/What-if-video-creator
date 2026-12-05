@@ -54,7 +54,7 @@ ONLY a JSON object, no prose and no code fences:
 {"scenes": [{
   "setting": "%s",
   "time_of_day": "day|dusk|night",
-  "characters": [{"name": string, "pose": "%s", "expression": "%s", "holding": "baby|clipboard|book|null"}],
+  "characters": [{"name": string, "pose": "%s", "expression": "%s", "holding": "baby|clipboard|book|mug|phone|null"}],
   "props": [{"name": "%s"}],
   "extras": "%s|null",
   "counter": {"label": string, "from": number, "to": number} | null
@@ -80,7 +80,7 @@ Rules:
   exactly that number and "label" a short name for it ("WORDS LEARNED"). Never
   invent or estimate a number. Otherwise use null.
 - Pose and expression should match what happens in the beat. Use "baby",
-  "clipboard" or "book" only when the beat clearly involves that object.""" % (
+  "clipboard", "book", "mug" or "phone" only when the beat clearly involves that object.""" % (
     "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS), "|".join(PROPS), "|".join(EXTRAS),
 )
 
@@ -334,7 +334,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                     "facing": ("right" if len(scenes) % 2 == 0 else "left") if len(names) == 1 else ("right" if x < 0.5 else "left"),
                     "pose": _pick(pick.get("pose"), POSES, scenery.guess_pose(narration) or "stand"),
                     "expression": _pick(pick.get("expression"), EXPRESSIONS, "neutral"),
-                    "holding": _pick(pick.get("holding"), HOLDING, None),
+                    "holding": _pick(pick.get("holding"), HOLDING, scenery.guess_holding(narration) if name == names[0] else None),
                     "label": name if name not in previous else None,
                 })
             setting = _pick(choice.get("setting"), SETTINGS,

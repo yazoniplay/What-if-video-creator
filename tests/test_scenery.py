@@ -107,3 +107,21 @@ def test_coworkers_sit_at_desks():
     scene = SceneSpec.from_dict({"setting": "office", "extras": "coworkers"})
     people = extras.make_extras(scene, 7)
     assert people and all(p.spec.seated for p in people)
+
+
+def test_clock_props_follow_the_narration_and_fit_the_room():
+    props_ = scenery.guess_props("The alarm clock rings and he reaches for coffee", "bedroom")
+    names = [p["name"] for p in props_]
+    assert "alarm_clock" in names and "coffee" not in names  # no coffee table in a bedroom
+    assert [p["name"] for p in scenery.guess_props("a coffee break", "office")][0] == "coffee"
+
+
+def test_held_items_follow_the_narration():
+    assert scenery.guess_holding("She sips her coffee") == "mug"
+    assert scenery.guess_holding("He keeps scrolling through notifications") == "phone"
+    assert scenery.guess_holding("Nothing here") is None
+
+
+def test_clock_props_animate():
+    for name in ("alarm_clock", "wall_clock", "hourglass", "calendar", "coffee", "lightbulb"):
+        assert props.draw_prop(name, 900, 900, 1.0, 0.5) != props.draw_prop(name, 900, 900, 1.0, 2.7)

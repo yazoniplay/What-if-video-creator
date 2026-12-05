@@ -111,6 +111,8 @@ def _characters(beat: dict[str, Any], combined_text: str) -> tuple[CharacterSpec
         holding = "clipboard"
     elif any(word in combined_text.lower() for word in ("book", "study", "research")):
         holding = "book"
+    else:
+        holding = scenery.guess_holding(combined_text)
 
     result = []
     for index, (identity, label, x) in enumerate(zip(identities, labels, positions)):

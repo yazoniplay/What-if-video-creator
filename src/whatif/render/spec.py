@@ -16,7 +16,7 @@ ACTIONS = ("clap", "jump", "cheer", "dance", "shrug", "think", "raise_hand", "la
 POSES = STATIC_POSES + ACTIONS
 EXPRESSIONS = ("neutral", "happy", "surprised", "worried")
 HAIR = ("none", "short", "bun", "long", "cap")
-HOLDING = (None, "baby", "clipboard", "book")
+HOLDING = (None, "baby", "clipboard", "book", "mug", "phone")
 SETTINGS = (
     "hospital", "street", "classroom", "desert", "home", "office", "forest", "space",
     "kitchen", "bedroom", "playground", "park", "beach", "restaurant",

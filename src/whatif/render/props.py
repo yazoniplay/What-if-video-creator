@@ -257,6 +257,92 @@ def umbrella(x, y, s, t):
     return (line(x, y, x, y - 260 * s, "#2b2f36", 6 * s) + path(f"M{x - 130 * s:.1f},{y - 250 * s:.1f} Q{x:.1f},{y - 400 * s:.1f} {x + 130 * s:.1f},{y - 250 * s:.1f} Z", "#c85a54"))
 
 
+def _clock_face(x: float, y: float, r: float, t: float, speed: float = 1.0, face: str = "#fbfaf4", rim: str = "#2b2f36") -> str:
+    out = circle(x, y, r, face, stroke=rim, stroke_width=max(2.0, r * 0.09))
+    for i in range(12):
+        a = math.tau * i / 12
+        inner = r * (0.74 if i % 3 == 0 else 0.84)
+        out += line(x + math.sin(a) * inner, y - math.cos(a) * inner, x + math.sin(a) * r * 0.92, y - math.cos(a) * r * 0.92,
+                    rim, max(1.5, r * 0.04))
+    minute, hour = math.tau * (t * speed / 12.0), math.tau * (t * speed / 144.0)  # a minute hand sweep every 12 s
+    out += line(x, y, x + math.sin(hour) * r * 0.5, y - math.cos(hour) * r * 0.5, rim, max(3.0, r * 0.1))
+    out += line(x, y, x + math.sin(minute) * r * 0.78, y - math.cos(minute) * r * 0.78, rim, max(2.0, r * 0.065))
+    return out + circle(x, y, r * 0.07, "#d64545")
+
+
+def wall_clock(x, y, s, t):
+    return _clock_face(x, y - 560 * s, 74 * s, t, speed=6.0)
+
+
+def alarm_clock(x, y, s, t):
+    stand_top = y - 105 * s
+    out = rect(x - 85 * s, stand_top, 170 * s, 14 * s, WOOD, rx=4 * s) + rect(x - 75 * s, stand_top + 14 * s, 150 * s, 91 * s, WOOD_D, rx=4 * s)
+    cx, cy, r = x, stand_top - 58 * s, 56 * s
+    ringing = (t % 3.0) < 1.8
+    angle = 5.0 * math.sin(t * 46) if ringing else 0.0
+    body = (line(cx - 38 * s, cy + r - 4 * s, cx - 52 * s, cy + r + 18 * s, "#2b2f36", 7 * s) + line(cx + 38 * s, cy + r - 4 * s, cx + 52 * s, cy + r + 18 * s, "#2b2f36", 7 * s)
+            + circle(cx - 36 * s, cy - r + 6 * s, 20 * s, "#d9b44a") + circle(cx + 36 * s, cy - r + 6 * s, 20 * s, "#d9b44a")
+            + line(cx, cy - r - 4 * s, cx, cy - r - 24 * s, "#2b2f36", 6 * s)
+            + circle(cx, cy, r, "#d64545", stroke="#8f2a2a", stroke_width=5 * s) + _clock_face(cx, cy, r * 0.78, t, 3.0))
+    out += group(body, transform=f"rotate({angle:.2f} {cx:.1f} {cy:.1f})")
+    if ringing:  # sound waves
+        for i, side in enumerate((-1, 1)):
+            for k in range(2):
+                grow = (t * 2.6 + k * 0.5) % 1.0
+                out += path(f"M{cx + side * (r + 24 * s + grow * 30 * s):.1f},{cy - 30 * s:.1f} Q{cx + side * (r + 44 * s + grow * 34 * s):.1f},{cy:.1f} "
+                            f"{cx + side * (r + 24 * s + grow * 30 * s):.1f},{cy + 30 * s:.1f}", "none", stroke="#f2c14e",
+                            stroke_width=5 * s, stroke_linecap="round", opacity=0.9 * (1 - grow))
+    return out
+
+
+def coffee(x, y, s, t):
+    top = y - 130 * s
+    out = table(x, y, s, t)
+    mx = x
+    out += rect(mx - 38 * s, top - 74 * s, 76 * s, 74 * s, "#f4efe6", rx=10 * s, stroke="#bdb5a6", stroke_width=3 * s)
+    out += path(f"M{mx + 38 * s:.1f},{top - 56 * s:.1f} q{34 * s:.1f},{4 * s:.1f} 0,{34 * s:.1f}", "none", stroke="#f4efe6", stroke_width=9 * s, stroke_linecap="round")
+    out += ellipse(mx, top - 70 * s, 32 * s, 7 * s, "#5a3a22")
+    for i in range(3):  # steam curls rising and fading
+        k = (t * 0.7 + i / 3) % 1.0
+        sx = mx + (i - 1) * 20 * s + math.sin(t * 3 + i) * 6 * s
+        out += path(f"M{sx:.1f},{top - 84 * s - k * 90 * s:.1f} q{10 * s:.1f},{-14 * s:.1f} 0,{-28 * s:.1f}", "none",
+                    stroke="#ffffff", stroke_width=5 * s, stroke_linecap="round", opacity=0.6 * (1 - k))
+    return out
+
+
+def hourglass(x, y, s, t):
+    top, bottom = y - 250 * s, y - 20 * s
+    level = (t % 8.0) / 8.0  # sand drains over 8 seconds, then flips
+    glass = _poly([(x - 55 * s, top), (x + 55 * s, top), (x + 6 * s, (top + bottom) / 2), (x + 55 * s, bottom), (x - 55 * s, bottom), (x - 6 * s, (top + bottom) / 2)],
+                  "#cfe6ee", opacity=0.35, stroke="#8aa7b0", stroke_width=4 * s)
+    upper_h = 100 * (1 - level) * s
+    sand = _poly([(x - 50 * s + 50 * s * level * 0.6, top + 100 * s - upper_h + 8 * s), (x + 50 * s - 50 * s * level * 0.6, top + 100 * s - upper_h + 8 * s),
+                  (x + 5 * s, top + 108 * s), (x - 5 * s, top + 108 * s)], "#e0b64c") if level < 0.95 else ""
+    pile = _poly([(x - 48 * s, bottom - 2 * s), (x + 48 * s, bottom - 2 * s), (x + 4 * s, bottom - 30 * s - 70 * s * level), (x - 4 * s, bottom - 30 * s - 70 * s * level)], "#e0b64c")
+    stream = line(x, (top + bottom) / 2 - 8 * s, x, bottom - 30 * s - 70 * s * level, "#e0b64c", 3 * s) if level < 0.97 else ""
+    cap = rect(x - 64 * s, top - 12 * s, 128 * s, 12 * s, WOOD_D, rx=3 * s) + rect(x - 64 * s, bottom, 128 * s, 12 * s, WOOD_D, rx=3 * s)
+    return sand + pile + stream + glass + cap
+
+
+def calendar(x, y, s, t):
+    left, top, w, h = x - 80 * s, y - 540 * s, 160 * s, 180 * s
+    out = rect(left, top, w, h, "#fbfaf4", rx=8 * s, stroke="#bdb5a6", stroke_width=3 * s) + rect(left, top, w, 42 * s, "#d64545", rx=8 * s)
+    out += circle(left + 34 * s, top, 7 * s, "#2b2f36") + circle(left + w - 34 * s, top, 7 * s, "#2b2f36")
+    today = int(t // 2.0) % 20  # a day is ticked off every two seconds
+    for i in range(20):
+        cx, cy = left + (22 + (i % 5) * 29) * s, top + (64 + (i // 5) * 30) * s
+        out += circle(cx, cy, 8 * s, "#d64545" if i <= today else "#d8d4c8", opacity=1 if i <= today else 0.9)
+    return out
+
+
+def lightbulb(x, y, s, t):
+    glow = 0.5 + 0.5 * math.sin(t * 3.0)
+    cy = y - 480 * s
+    return (line(x, y - 800 * s, x, cy - 40 * s, "#2b2f36", 4 * s) + circle(x, cy, (110 + 30 * glow) * s, "#ffe27a", opacity=0.06 + 0.2 * glow)
+            + circle(x, cy, 46 * s, "#ffe27a", stroke="#d9b44a", stroke_width=4 * s) + rect(x - 18 * s, cy + 40 * s, 36 * s, 24 * s, "#8a8f98", rx=4 * s)
+            + path(f"M{x - 12 * s:.1f},{cy + 28 * s:.1f} q{12 * s:.1f},{-28 * s:.1f} {24 * s:.1f},0", "none", stroke="#d9a000", stroke_width=3 * s))
+
+
 PROPS: dict[str, Prop] = {
     "table": table, "cake": cake, "chair": chair, "desk": desk, "bed": bed, "crib": crib, "highchair": highchair,
     "tv": tv, "bookshelf": bookshelf, "fridge": fridge, "stove": stove, "door": door, "tree": tree, "bush": bush,
@@ -264,6 +350,8 @@ PROPS: dict[str, Prop] = {
     "campfire": campfire, "tent": tent, "car": car, "house": house, "fence": fence, "traffic_light": traffic_light,
     "computer": computer, "lockers": lockers, "flag": flag, "plant": plant, "lamp": lamp, "blocks": blocks,
     "trophy": trophy, "podium": podium, "umbrella": umbrella,
+    "alarm_clock": alarm_clock, "wall_clock": wall_clock, "coffee": coffee, "hourglass": hourglass, "calendar": calendar,
+    "lightbulb": lightbulb,
 }
 
 
