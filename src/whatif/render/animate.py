@@ -23,7 +23,7 @@ from PIL import Image, ImageFilter
 
 from whatif.render import anim, bubbles, extras, hud
 from whatif.render import shots as shotlib
-from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background, draw_dust
+from whatif.render.backgrounds import FLOOR, OUTDOOR, draw_ambient, draw_background, draw_dust, draw_weather, window_light
 from whatif.render.characters import draw_character
 from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, counter_svg
 from whatif.render.props import draw_prop
@@ -53,6 +53,7 @@ def static_background(setting: str, tod: str, seed: int) -> Image.Image:
     soft = _rsvg(cv.document(body)).filter(ImageFilter.GaussianBlur(BG_BLUR))
     cv = Canvas(WIDTH, HEIGHT)  # glow, vignette and night tint go on top of the blurred scene
     glow = rect(0, 0, WIDTH, HEIGHT, cv.radial([(0, "#fff2d0", 0.2), (1, "#fff2d0", 0)], 0.5, 0.3, 0.55))
+    glow += window_light(cv, setting, tod, WIDTH, HEIGHT)
     glow += rect(0, 0, WIDTH, HEIGHT, cv.radial([(0.5, "#000", 0), (1, "#000", 0.55)], 0.5, 0.5, 0.75))
     if tod == "night":
         glow += rect(0, 0, WIDTH, HEIGHT, "#050a1c", opacity=0.18)
@@ -139,6 +140,8 @@ class BeatAnimator:
                 world += draw_prop(prop.name, prop.x * WIDTH, ground, prop.scale, t)
         camera = f"scale({zoom:.5f}) translate({-left:.2f} {-top:.2f})"
         front = draw_dust(t, WIDTH, HEIGHT, self.seed)
+        if self.scene.weather and self.scene.setting in OUTDOOR:
+            front += draw_weather(self.scene.weather, t, WIDTH, HEIGHT, self.seed)
         if self.scene.counter:
             front += counter_svg(self.scene.counter, t)
         if self.scene.tracker:

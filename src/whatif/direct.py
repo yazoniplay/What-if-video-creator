@@ -18,7 +18,7 @@ from typing import Any
 from whatif import llm
 from whatif.config import Settings
 from whatif.render import scenery
-from whatif.render.spec import EXPRESSIONS, EXTRAS, HAIR, HOLDING, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec
+from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec
 from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
@@ -57,6 +57,7 @@ ONLY a JSON object, no prose and no code fences:
   "characters": [{"name": string, "pose": "%s", "expression": "%s", "holding": "baby|clipboard|book|mug|phone|null"}],
   "props": [{"name": "%s"}],
   "extras": "%s|null",
+  "weather": "rain|snow|null",
   "counter": {"label": string, "from": number, "to": number} | null
 }]}
 Rules:
@@ -351,6 +352,9 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 "characters": people, "caption": caption, "highlight": highlight,
             }
             scene["props"] = _props(choice.get("props"), narration, setting, len(scenes), [p["x"] for p in people])
+            weather = _pick(choice.get("weather"), WEATHER, scenery.guess_weather(narration))
+            if weather:
+                scene["weather"] = weather
             if "extras" in choice and choice["extras"] is None:
                 extras = None
             else:

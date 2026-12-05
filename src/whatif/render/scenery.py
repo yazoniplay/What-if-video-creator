@@ -134,6 +134,20 @@ def guess_expression(text: str) -> str | None:
     return None
 
 
+WEATHER_RULES = (
+    ("snow", ("snow", "blizzard", "snowfall", "frozen", "ice age")),
+    ("rain", ("rain", "storm", "downpour", "drizzle", "monsoon", "flood")),
+)
+
+
+def guess_weather(text: str) -> str | None:
+    lowered = text.lower()
+    for kind, words in WEATHER_RULES:
+        if _has(lowered, words):
+            return kind
+    return None
+
+
 def guess_pose(text: str) -> str | None:
     lowered = text.lower()
     for pose, words in POSE_RULES:

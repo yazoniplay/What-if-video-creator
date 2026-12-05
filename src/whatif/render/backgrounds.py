@@ -11,7 +11,7 @@ import random
 from typing import Callable
 
 from whatif.render.svg import (
-    Canvas, circle, darken, ellipse, group, lighten, line, mix, path, rect,
+    Canvas, circle, darken, el, ellipse, group, lighten, line, mix, path, rect,
 )
 
 FLOOR = 0.70  # fraction of H where the floor (or ground) begins
@@ -473,3 +473,45 @@ def draw_ambient(setting: str, tod: str, t: float, w: int, h: int, seed: int = 7
     if setting == "restaurant":
         return _twinkle(w, h, t, rng, 5) if tod == "night" else ""
     return _old_ambient(setting, tod, t, w, h, seed)
+
+
+# Window rectangles (x, y, w, h as fractions of the frame) for rooms with a single window.
+WINDOWS = {"hospital": (0.06, 0.14, 0.15, 0.26), "classroom": (0.74, 0.14, 0.18, 0.28), "home": (0.10, 0.15, 0.17, 0.27),
+           "kitchen": (0.36, 0.12, 0.20, 0.22), "bedroom": (0.62, 0.13, 0.20, 0.28)}
+_LIGHT = {"day": ("#fff3c4", 0.30), "dusk": ("#ffae6a", 0.30), "night": ("#9db8ff", 0.16)}
+OUTDOOR = ("street", "park", "playground", "beach", "forest", "desert")
+
+
+def window_light(cv: Canvas, setting: str, tod: str, w: int, h: int) -> str:
+    """A soft beam falling from the window across the wall and floor."""
+    box = WINDOWS.get(setting)
+    if not box:
+        return ""
+    color, strength = _LIGHT[tod]
+    x, y, bw, bh = box[0] * w, box[1] * h, box[2] * w, box[3] * h
+    reach = w * 0.2 * (1 if x < w * 0.5 else -1)  # the beam leans away from the window
+    floor_y = h * 0.93
+    beam = el("polygon", points=f"{x:.0f},{y + bh:.0f} {x + bw:.0f},{y + bh:.0f} {x + bw + reach:.0f},{floor_y:.0f} {x + reach * 0.6:.0f},{floor_y:.0f}",
+              fill=color, opacity=strength)
+    return group(beam, filter=cv.blur(18))
+
+
+def draw_weather(kind: str, t: float, w: int, h: int, seed: int = 7) -> str:
+    """Rain or snow falling over the whole frame; every particle is a pure function of time."""
+    rng = random.Random(seed * 31 + (1 if kind == "rain" else 2))
+    out = ""
+    if kind == "rain":
+        out += rect(0, 0, w, h, "#0b1c2c", opacity=0.22)
+        for _ in range(150):
+            x0, speed, ln = rng.uniform(-0.1, 1.0) * w, rng.uniform(1.4, 2.2), rng.uniform(26, 46)
+            y = ((t * speed * 0.9 + rng.random()) % 1.0) * (h + 80) - 40
+            x = x0 - y * 0.18
+            out += line(x, y, x - ln * 0.18, y + ln, "#cfe3f5", 2.2, opacity=0.5)
+    elif kind == "snow":
+        for _ in range(110):
+            x0, speed, size = rng.random() * w, rng.uniform(0.12, 0.3), rng.uniform(3, 8)
+            phase = rng.random() * 6.28
+            y = ((t * speed + rng.random()) % 1.0) * (h + 40) - 20
+            x = x0 + 26 * math.sin(t * 0.9 + phase)
+            out += circle(x, y, size, "#ffffff", opacity=0.85)
+    return group(out)

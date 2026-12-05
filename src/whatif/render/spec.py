@@ -21,6 +21,7 @@ SETTINGS = (
     "hospital", "street", "classroom", "desert", "home", "office", "forest", "space",
     "kitchen", "bedroom", "playground", "park", "beach", "restaurant",
 )
+WEATHER = ("rain", "snow")
 EXTRAS = ("students", "coworkers", "crowd", "passersby", "family")
 MAX_PROPS = 8
 MAX_CHARACTERS = 6
@@ -186,6 +187,7 @@ class SceneSpec:
     extras_count: int = 0  # 0 = the renderer's default for that kind
     title: str | None = None        # big title card shown at the start of this beat
     tracker: TrackerSpec | None = None
+    weather: str | None = None      # rain | snow, drawn over outdoor scenes
     chapter: ChapterSpec | None = None  # chapter card shown at the start of this beat
 
     @classmethod
@@ -210,5 +212,6 @@ class SceneSpec:
             extras_count=int(_number(raw.get("extras_count"), 0, 0, 8)),
             title=str(raw["title"]).strip()[:90] if isinstance(raw.get("title"), str) and raw["title"].strip() else None,
             tracker=TrackerSpec.from_dict(raw.get("tracker")),
+            weather=_pick(raw.get("weather"), WEATHER, None),
             chapter=ChapterSpec.from_dict(raw.get("chapter")),
         )
