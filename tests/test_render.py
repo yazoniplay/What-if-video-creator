@@ -16,7 +16,7 @@ needs_rsvg = pytest.mark.skipif(not shutil.which("rsvg-convert"), reason="rsvg-c
 
 def test_bad_values_fall_back_to_defaults():
     spec = SceneSpec.from_dict({
-        "setting": "atlantis", "characters": [{"pose": "dance", "outfit": "red", "x": 9, "label": " mum "}],
+        "setting": "atlantis", "characters": [{"pose": "moonwalk", "outfit": "red", "x": 9, "label": " mum "}],
     })
     ch = spec.characters[0]
     assert spec.setting == "street"

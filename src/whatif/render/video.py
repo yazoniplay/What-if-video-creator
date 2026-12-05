@@ -8,6 +8,7 @@ with the mixed-voice WAV.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,8 +16,8 @@ import wave
 from pathlib import Path
 from typing import Any
 
-from whatif.render import animate, compose, timeline
-from whatif.render.spec import CharacterSpec, SceneSpec
+from whatif.render import animate, compose, scenery, timeline
+from whatif.render.spec import CharacterSpec, PropSpec, SceneSpec
 
 FPS = 24
 _PALETTE = ("#4e8c91", "#d18b55", "#667da8", "#8b729c", "#668b68")
@@ -66,6 +67,9 @@ def _expression(text: str) -> str:
 
 def _pose(text: str) -> str:
     value = text.lower()
+    action = scenery.guess_pose(value)
+    if action:
+        return action
     if any(word in value for word in ("point", "show", "indicate", "explain")):
         return "point"
     if any(word in value for word in ("what?", "how?", "why?", "question")):
@@ -100,7 +104,7 @@ def _characters(beat: dict[str, Any], combined_text: str) -> tuple[CharacterSpec
     pose = _pose(combined_text)
     expression = _expression(combined_text)
     holding = None
-    if any(word in combined_text.lower() for word in ("newborn", "infant", "baby", "birth")):
+    if re.search(r"\b(newborn|infant|baby|birth|born)\b", combined_text.lower()):
         holding = "baby"
     elif any(word in combined_text.lower() for word in ("clipboard", "medical record", "document", "form")):
         holding = "clipboard"
@@ -143,9 +147,11 @@ def scene_for_beat(beat: dict[str, Any], beat_index: int) -> SceneSpec:
     emphasis = beat.get("emphasis") or []
     highlight = emphasis[0] if emphasis and isinstance(emphasis[0], str) else ""
     setting_description = str(beat.get("setting") or "")
-    setting = _setting(setting_description) or _setting(combined) or "street"
+    setting = scenery.guess_setting(setting_description) or scenery.guess_setting(combined) or "street"
     return SceneSpec(
         setting=setting,
+        props=tuple(p for p in (PropSpec.from_dict(r) for r in scenery.guess_props(combined, setting)) if p),
+        extras=scenery.guess_extras(combined, setting),
         time_of_day=_time_of_day(str(beat.get("setting") or ""), beat_index),
         characters=_characters(beat, combined),
         caption=narration,

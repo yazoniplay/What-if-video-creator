@@ -1,0 +1,271 @@
+"""Code-drawn props. Every prop is drawn standing on a floor point (x, y) at
+scale s, and takes the time t (seconds) so it can move: flames flicker, swings
+swing, flags wave. Sizes are in pixels for a 1080-high frame at s = 1."""
+
+from __future__ import annotations
+
+import math
+from typing import Callable
+
+from whatif.render.svg import circle, darken, el, ellipse, group, lighten, line, path, rect
+
+WOOD, WOOD_D = "#a98a62", "#7d6244"
+METAL = "#8a8f98"
+Prop = Callable[[float, float, float, float], str]
+
+
+def _poly(points: list[tuple[float, float]], fill: str, **kw: object) -> str:
+    return el("polygon", points=" ".join(f"{x:.1f},{y:.1f}" for x, y in points), fill=fill, **kw)
+
+
+def _flame(x: float, y: float, size: float, t: float, phase: float = 0.0) -> str:
+    flick = 1.0 + 0.18 * math.sin(t * 11 + phase) + 0.1 * math.sin(t * 17 + phase * 2)
+    sway = 2.5 * size / 12 * math.sin(t * 7 + phase)
+    outer = path(f"M{x:.1f},{y - size * 1.9 * flick:.1f} Q{x + size * 0.9 + sway:.1f},{y - size * 0.5:.1f} {x:.1f},{y:.1f} "
+                 f"Q{x - size * 0.9 + sway:.1f},{y - size * 0.5:.1f} {x:.1f},{y - size * 1.9 * flick:.1f} Z", "#ff9a2e")
+    inner = ellipse(x, y - size * 0.45, size * 0.35, size * 0.6 * flick, "#ffe27a")
+    return circle(x, y - size * 0.7, size * 2.6, "#ffb347", opacity=0.14) + outer + inner
+
+
+def table(x, y, s, t):
+    top = y - 130 * s
+    return (rect(x - 170 * s, top, 340 * s, 22 * s, WOOD, rx=5 * s) + rect(x - 150 * s, top + 22 * s, 16 * s, 108 * s, WOOD_D)
+            + rect(x + 134 * s, top + 22 * s, 16 * s, 108 * s, WOOD_D))
+
+
+def cake(x, y, s, t):
+    top = y - 130 * s
+    out = table(x, y, s, t)
+    out += rect(x - 80 * s, top - 62 * s, 160 * s, 62 * s, "#f3d9c8", rx=8 * s) + rect(x - 80 * s, top - 62 * s, 160 * s, 18 * s, "#e9758f", rx=8 * s)
+    out += rect(x - 52 * s, top - 106 * s, 104 * s, 44 * s, "#f6e6d8", rx=8 * s) + rect(x - 52 * s, top - 106 * s, 104 * s, 14 * s, "#e9758f", rx=6 * s)
+    for i, dx in enumerate((-30, 0, 30)):
+        cx = x + dx * s
+        out += rect(cx - 3 * s, top - 138 * s, 6 * s, 32 * s, ("#5aa0d8", "#f2c14e", "#7dc27d")[i])
+        out += _flame(cx, top - 138 * s, 7 * s, t, i * 1.7)
+    return out
+
+
+def chair(x, y, s, t):
+    return (rect(x - 45 * s, y - 75 * s, 90 * s, 12 * s, WOOD, rx=4 * s) + rect(x - 45 * s, y - 165 * s, 12 * s, 100 * s, WOOD_D)
+            + rect(x - 45 * s, y - 63 * s, 10 * s, 63 * s, WOOD_D) + rect(x + 35 * s, y - 63 * s, 10 * s, 63 * s, WOOD_D))
+
+
+def desk(x, y, s, t):
+    top = y - 100 * s
+    return (rect(x - 100 * s, top, 200 * s, 14 * s, "#b99a6e", rx=3 * s) + rect(x - 92 * s, top + 14 * s, 8 * s, 86 * s, "#3a3e44")
+            + rect(x + 84 * s, top + 14 * s, 8 * s, 86 * s, "#3a3e44") + rect(x - 40 * s, top - 6 * s, 54 * s, 6 * s, "#d8d4c8")
+            + rect(x + 40 * s, top - 10 * s, 28 * s, 10 * s, "#c85a54"))
+
+
+def bed(x, y, s, t):
+    return (rect(x - 190 * s, y - 150 * s, 24 * s, 150 * s, WOOD_D, rx=4 * s) + rect(x - 190 * s, y - 70 * s, 380 * s, 34 * s, WOOD, rx=5 * s)
+            + rect(x - 176 * s, y - 112 * s, 352 * s, 46 * s, "#7a98c6", rx=14 * s) + rect(x - 168 * s, y - 128 * s, 90 * s, 28 * s, "#e8ecf2", rx=12 * s)
+            + rect(x - 190 * s, y - 36 * s, 14 * s, 36 * s, WOOD_D) + rect(x + 176 * s, y - 36 * s, 14 * s, 36 * s, WOOD_D))
+
+
+def crib(x, y, s, t):
+    out = rect(x - 130 * s, y - 170 * s, 260 * s, 12 * s, WOOD) + rect(x - 130 * s, y - 60 * s, 260 * s, 12 * s, WOOD)
+    for i in range(11):
+        out += rect(x - 124 * s + i * 24.8 * s, y - 158 * s, 5 * s, 98 * s, WOOD_D)
+    out += rect(x - 136 * s, y - 180 * s, 12 * s, 180 * s, WOOD) + rect(x + 124 * s, y - 180 * s, 12 * s, 180 * s, WOOD)
+    return out + rect(x - 118 * s, y - 75 * s, 236 * s, 16 * s, "#bcd0ea", rx=6 * s)
+
+
+def highchair(x, y, s, t):
+    out = rect(x - 60 * s, y - 200 * s, 120 * s, 120 * s, "#6fb3a6", rx=10 * s) + rect(x - 70 * s, y - 130 * s, 140 * s, 14 * s, "#eceff2", rx=6 * s)
+    for sign in (-1, 1):
+        out += line(x + sign * 50 * s, y - 110 * s, x + sign * 85 * s, y, WOOD_D, 11 * s)
+    return out + line(x - 60 * s, y - 55 * s, x + 60 * s, y - 55 * s, WOOD_D, 8 * s)
+
+
+def tv(x, y, s, t):
+    glow = ("#6fa8d8", "#d89a6f", "#7fd8a8")[int(t * 1.3) % 3]
+    return (rect(x - 80 * s, y - 80 * s, 160 * s, 14 * s, "#2b2f36") + rect(x - 14 * s, y - 120 * s, 28 * s, 42 * s, "#2b2f36")
+            + rect(x - 110 * s, y - 250 * s, 220 * s, 135 * s, "#20262c", rx=8 * s) + rect(x - 100 * s, y - 240 * s, 200 * s, 115 * s, glow, opacity=0.8 + 0.1 * math.sin(t * 9)))
+
+
+def bookshelf(x, y, s, t):
+    out = rect(x - 90 * s, y - 300 * s, 180 * s, 300 * s, WOOD_D, rx=4 * s)
+    colors = ("#c85a54", "#5a82c8", "#e0b44e", "#6fae7a", "#8a6fb5")
+    for row in range(4):
+        by = y - 292 * s + row * 72 * s
+        out += rect(x - 82 * s, by + 66 * s, 164 * s, 6 * s, WOOD)
+        for i in range(8):
+            out += rect(x - 80 * s + i * 20 * s, by + (14 + (i * 7) % 12) * s, 16 * s, (52 - (i * 7) % 12) * s, colors[(i + row) % 5])
+    return out
+
+
+def fridge(x, y, s, t):
+    return (rect(x - 75 * s, y - 330 * s, 150 * s, 330 * s, "#dfe4ea", rx=10 * s) + rect(x - 75 * s, y - 215 * s, 150 * s, 5 * s, "#9aa1ab")
+            + rect(x + 50 * s, y - 300 * s, 7 * s, 60 * s, "#9aa1ab", rx=3 * s) + rect(x + 50 * s, y - 195 * s, 7 * s, 60 * s, "#9aa1ab", rx=3 * s))
+
+
+def stove(x, y, s, t):
+    out = rect(x - 100 * s, y - 150 * s, 200 * s, 150 * s, "#c9ced6", rx=6 * s) + rect(x - 80 * s, y - 100 * s, 160 * s, 80 * s, "#3a3e44", rx=6 * s)
+    out += ellipse(x - 45 * s, y - 154 * s, 30 * s, 6 * s, "#2b2f36") + ellipse(x + 45 * s, y - 154 * s, 30 * s, 6 * s, "#2b2f36")
+    out += rect(x - 70 * s, y - 192 * s, 50 * s, 38 * s, "#8a8f98", rx=4 * s) + ellipse(x - 45 * s, y - 192 * s, 25 * s, 5 * s, "#a9aeb7")
+    for i in range(3):
+        out += circle(x - 40 * s + i * 10 * s, y - 214 * s - (t * 22 + i * 14) % 40 * s, (5 + i) * s, "#ffffff", opacity=0.35)
+    return out
+
+
+def door(x, y, s, t):
+    return (rect(x - 80 * s, y - 310 * s, 160 * s, 310 * s, "#6b4a35", rx=6 * s) + rect(x - 60 * s, y - 280 * s, 120 * s, 110 * s, "#5a3d2b", rx=4 * s)
+            + rect(x - 60 * s, y - 150 * s, 120 * s, 110 * s, "#5a3d2b", rx=4 * s) + circle(x + 55 * s, y - 150 * s, 8 * s, "#d9b44a"))
+
+
+def tree(x, y, s, t):
+    sway = 5 * s * math.sin(t * 0.9 + x)
+    return (rect(x - 20 * s, y - 220 * s, 40 * s, 220 * s, "#6b4a35") + circle(x + sway, y - 300 * s, 100 * s, "#3f7a4a")
+            + circle(x - 70 * s + sway, y - 250 * s, 70 * s, "#4a8a56") + circle(x + 72 * s + sway, y - 258 * s, 66 * s, "#35693f"))
+
+
+def bush(x, y, s, t):
+    return ellipse(x, y - 35 * s, 90 * s, 38 * s, "#3f7a4a") + ellipse(x - 50 * s, y - 28 * s, 56 * s, 30 * s, "#4a8a56") + ellipse(x + 55 * s, y - 28 * s, 56 * s, 30 * s, "#35693f")
+
+
+def bench(x, y, s, t):
+    return (rect(x - 120 * s, y - 100 * s, 240 * s, 14 * s, WOOD, rx=3 * s) + rect(x - 120 * s, y - 150 * s, 240 * s, 12 * s, WOOD, rx=3 * s)
+            + rect(x - 106 * s, y - 86 * s, 10 * s, 86 * s, "#3a3e44") + rect(x + 96 * s, y - 86 * s, 10 * s, 86 * s, "#3a3e44"))
+
+
+def swing(x, y, s, t):
+    top = y - 300 * s
+    angle = 0.35 * math.sin(t * 1.9)
+    sx, sy = x + math.sin(angle) * 220 * s, top + math.cos(angle) * 220 * s
+    out = line(x - 150 * s, y, x, top, "#6a7078", 10 * s) + line(x + 150 * s, y, x, top, "#6a7078", 10 * s) + line(x - 110 * s, top, x + 110 * s, top, "#6a7078", 10 * s)
+    return out + line(sx - 40 * s, sy, x - 40 * s, top, "#2b2f36", 3 * s) + line(sx + 40 * s, sy, x + 40 * s, top, "#2b2f36", 3 * s) + rect(sx - 48 * s, sy, 96 * s, 12 * s, "#c85a54", rx=4 * s)
+
+
+def slide(x, y, s, t):
+    return (_poly([(x - 40 * s, y - 250 * s), (x + 10 * s, y - 250 * s), (x + 190 * s, y - 10 * s), (x + 150 * s, y - 4 * s)], "#d8a24a")
+            + line(x - 90 * s, y, x - 30 * s, y - 250 * s, "#6a7078", 9 * s) + line(x - 30 * s, y, x - 10 * s, y - 250 * s, "#6a7078", 9 * s)
+            + rect(x - 60 * s, y - 262 * s, 90 * s, 12 * s, "#c85a54"))
+
+
+def ball(x, y, s, t):
+    bounce = abs(math.sin(t * 3.2)) * 130 * s
+    return ellipse(x, y, 36 * s * (1 - bounce / 600), 7 * s, "#000", opacity=0.25) + circle(x, y - 28 * s - bounce, 28 * s, "#e0554a") + path(
+        f"M{x - 28 * s:.1f},{y - 28 * s - bounce:.1f} Q{x:.1f},{y - 8 * s - bounce:.1f} {x + 28 * s:.1f},{y - 28 * s - bounce:.1f}", "none", stroke="#fff", stroke_width=3 * s)
+
+
+def balloons(x, y, s, t):
+    out = ""
+    for i, color in enumerate(("#e0554a", "#4a90d9", "#f2c14e")):
+        bx = x + (i - 1) * 46 * s + 8 * s * math.sin(t * 1.3 + i)
+        by = y - 380 * s - 14 * s * math.sin(t * 1.1 + i * 2)
+        out += line(bx, by + 40 * s, x, y, "#d8d8d0", 2 * s) + ellipse(bx, by, 28 * s, 36 * s, color) + path(
+            f"M{bx - 6 * s:.1f},{by + 36 * s:.1f} l6,10 l6,-10 Z", color)
+    return out
+
+
+def gift(x, y, s, t):
+    return (rect(x - 50 * s, y - 70 * s, 100 * s, 70 * s, "#5a82c8", rx=4 * s) + rect(x - 8 * s, y - 70 * s, 16 * s, 70 * s, "#f2c14e")
+            + rect(x - 50 * s, y - 40 * s, 100 * s, 12 * s, "#f2c14e") + ellipse(x - 14 * s, y - 80 * s, 16 * s, 10 * s, "#f2c14e") + ellipse(x + 14 * s, y - 80 * s, 16 * s, 10 * s, "#f2c14e"))
+
+
+def campfire(x, y, s, t):
+    return (circle(x, y - 40 * s, 170 * s, "#ff9a3a", opacity=0.10 + 0.03 * math.sin(t * 8)) + line(x - 50 * s, y - 8 * s, x + 40 * s, y - 30 * s, "#5a3d2b", 16 * s)
+            + line(x + 50 * s, y - 8 * s, x - 40 * s, y - 30 * s, "#6b4a35", 16 * s) + _flame(x, y - 20 * s, 26 * s, t) + _flame(x + 20 * s, y - 20 * s, 15 * s, t, 2.0))
+
+
+def tent(x, y, s, t):
+    return _poly([(x - 150 * s, y), (x, y - 190 * s), (x + 150 * s, y)], "#d98a4a") + _poly([(x - 36 * s, y), (x, y - 100 * s), (x + 36 * s, y)], "#3a2a22")
+
+
+def car(x, y, s, t):
+    glass = "#9fb7cf"
+    return (rect(x - 95 * s, y - 52 * s, 190 * s, 44 * s, "#b2453b", rx=10 * s) + rect(x - 57 * s, y - 84 * s, 104 * s, 40 * s, "#b2453b", rx=14 * s)
+            + rect(x - 47 * s, y - 78 * s, 38 * s, 28 * s, glass, rx=5 * s) + rect(x - 3 * s, y - 78 * s, 38 * s, 28 * s, glass, rx=5 * s)
+            + circle(x - 52 * s, y - 8 * s, 17 * s, "#17191d") + circle(x + 52 * s, y - 8 * s, 17 * s, "#17191d"))
+
+
+def house(x, y, s, t):
+    return (rect(x - 160 * s, y - 200 * s, 320 * s, 200 * s, "#d9c7a8") + _poly([(x - 185 * s, y - 200 * s), (x, y - 330 * s), (x + 185 * s, y - 200 * s)], "#a24a3f")
+            + rect(x - 28 * s, y - 120 * s, 56 * s, 120 * s, "#6b4a35") + rect(x - 120 * s, y - 150 * s, 62 * s, 56 * s, "#9eb2d0") + rect(x + 58 * s, y - 150 * s, 62 * s, 56 * s, "#9eb2d0"))
+
+
+def fence(x, y, s, t):
+    out = rect(x - 220 * s, y - 80 * s, 440 * s, 10 * s, WOOD_D) + rect(x - 220 * s, y - 40 * s, 440 * s, 10 * s, WOOD_D)
+    for i in range(11):
+        out += rect(x - 218 * s + i * 40 * s, y - 100 * s, 22 * s, 100 * s, "#e4dccb")
+    return out
+
+
+def traffic_light(x, y, s, t):
+    phase = int(t / 2.5) % 3
+    out = rect(x - 6 * s, y - 280 * s, 12 * s, 280 * s, "#2b2f36") + rect(x - 28 * s, y - 360 * s, 56 * s, 130 * s, "#20262c", rx=8 * s)
+    for i, color in enumerate(("#e0554a", "#f2c14e", "#4fbf6f")):
+        out += circle(x, y - 330 * s + i * 40 * s, 15 * s, color, opacity=1.0 if i == phase else 0.18)
+    return out
+
+
+def computer(x, y, s, t):
+    return (rect(x - 120 * s, y - 100 * s, 240 * s, 14 * s, "#8a8f98") + rect(x - 110 * s, y - 100 * s, 10 * s, 100 * s, "#4a5059") + rect(x + 100 * s, y - 100 * s, 10 * s, 100 * s, "#4a5059")
+            + rect(x - 70 * s, y - 190 * s, 140 * s, 90 * s, "#20262c", rx=5 * s) + rect(x - 62 * s, y - 182 * s, 124 * s, 74 * s, "#6fa8c9")
+            + rect(x - 10 * s, y - 112 * s, 20 * s, 12 * s, "#20262c") + rect(x - 40 * s + (t * 40) % 60 * s, y - 160 * s, 6 * s, 3 * s, "#ffffff"))
+
+
+def lockers(x, y, s, t):
+    out = ""
+    for i in range(4):
+        lx = x - 160 * s + i * 82 * s
+        out += rect(lx, y - 300 * s, 76 * s, 300 * s, ("#4f7c9a", "#4a7390")[i % 2], rx=3 * s) + rect(lx + 52 * s, y - 170 * s, 8 * s, 28 * s, "#d8dde4", rx=3 * s)
+        out += rect(lx + 14 * s, y - 280 * s, 48 * s, 8 * s, "#2f4f66")
+    return out
+
+
+def flag(x, y, s, t):
+    out = rect(x - 4 * s, y - 360 * s, 8 * s, 360 * s, "#8a8f98") + circle(x, y - 364 * s, 7 * s, "#d9b44a")
+    top, wave = y - 350 * s, 10 * s * math.sin(t * 3)
+    return out + path(f"M{x + 4 * s:.1f},{top:.1f} Q{x + 50 * s:.1f},{top - wave:.1f} {x + 100 * s:.1f},{top:.1f} V{top + 60 * s:.1f} "
+                      f"Q{x + 50 * s:.1f},{top + 60 * s - wave:.1f} {x + 4 * s:.1f},{top + 60 * s:.1f} Z", "#c85a54")
+
+
+def plant(x, y, s, t):
+    out = _poly([(x - 34 * s, y - 60 * s), (x + 34 * s, y - 60 * s), (x + 24 * s, y), (x - 24 * s, y)], "#b86a4a")
+    for i, ang in enumerate((-50, -20, 10, 40)):
+        a = math.radians(ang + 3 * math.sin(t + i))
+        out += path(f"M{x:.1f},{y - 60 * s:.1f} Q{x + math.sin(a) * 60 * s:.1f},{y - 130 * s:.1f} {x + math.sin(a) * 90 * s:.1f},{y - 150 * s + abs(ang) * s:.1f}", "none", stroke="#4a8a56", stroke_width=14 * s, stroke_linecap="round")
+    return out
+
+
+def lamp(x, y, s, t):
+    return (circle(x, y - 280 * s, 120 * s, "#ffe7a0", opacity=0.14) + rect(x - 4 * s, y - 280 * s, 8 * s, 280 * s, "#2b2f36")
+            + _poly([(x - 50 * s, y - 280 * s), (x + 50 * s, y - 280 * s), (x + 30 * s, y - 340 * s), (x - 30 * s, y - 340 * s)], "#e9c46a") + ellipse(x, y, 40 * s, 8 * s, "#2b2f36"))
+
+
+def blocks(x, y, s, t):
+    out = ""
+    for i, (color, letter) in enumerate((("#c85a54", "A"), ("#5a82c8", "B"), ("#6fae7a", "C"))):
+        bx = x + (i - 1) * 60 * s
+        out += rect(bx - 28 * s, y - 56 * s, 56 * s, 56 * s, "#e8d3a8", stroke=color, stroke_width=4 * s, rx=3 * s)
+        out += el("text", letter, x=bx, y=y - 18 * s, font_size=34 * s, font_family="Poppins, DejaVu Sans, sans-serif", font_weight="700", text_anchor="middle", fill=color)
+    return out + rect(x - 28 * s, y - 112 * s, 56 * s, 56 * s, "#e8d3a8", stroke="#f2c14e", stroke_width=4 * s, rx=3 * s)
+
+
+def trophy(x, y, s, t):
+    return (rect(x - 40 * s, y - 40 * s, 80 * s, 40 * s, "#6b4a35") + rect(x - 8 * s, y - 100 * s, 16 * s, 62 * s, "#d9b44a")
+            + path(f"M{x - 50 * s:.1f},{y - 190 * s:.1f} H{x + 50 * s:.1f} Q{x + 50 * s:.1f},{y - 100 * s:.1f} {x:.1f},{y - 100 * s:.1f} Q{x - 50 * s:.1f},{y - 100 * s:.1f} {x - 50 * s:.1f},{y - 190 * s:.1f} Z", "#e6c34f"))
+
+
+def podium(x, y, s, t):
+    return _poly([(x - 70 * s, y - 200 * s), (x + 70 * s, y - 200 * s), (x + 55 * s, y), (x - 55 * s, y)], "#7d6244") + rect(x - 80 * s, y - 214 * s, 160 * s, 18 * s, "#a98a62", rx=4 * s)
+
+
+def umbrella(x, y, s, t):
+    return (line(x, y, x, y - 260 * s, "#2b2f36", 6 * s) + path(f"M{x - 130 * s:.1f},{y - 250 * s:.1f} Q{x:.1f},{y - 400 * s:.1f} {x + 130 * s:.1f},{y - 250 * s:.1f} Z", "#c85a54"))
+
+
+PROPS: dict[str, Prop] = {
+    "table": table, "cake": cake, "chair": chair, "desk": desk, "bed": bed, "crib": crib, "highchair": highchair,
+    "tv": tv, "bookshelf": bookshelf, "fridge": fridge, "stove": stove, "door": door, "tree": tree, "bush": bush,
+    "bench": bench, "swing": swing, "slide": slide, "ball": ball, "balloons": balloons, "gift": gift,
+    "campfire": campfire, "tent": tent, "car": car, "house": house, "fence": fence, "traffic_light": traffic_light,
+    "computer": computer, "lockers": lockers, "flag": flag, "plant": plant, "lamp": lamp, "blocks": blocks,
+    "trophy": trophy, "podium": podium, "umbrella": umbrella,
+}
+
+
+def draw_prop(name: str, x: float, y: float, scale: float, t: float) -> str:
+    return group(PROPS[name](x, y, scale, t))

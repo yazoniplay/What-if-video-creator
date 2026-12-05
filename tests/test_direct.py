@@ -38,7 +38,7 @@ def test_directs_scenes_and_maps_voices(monkeypatch):
     scenes = {"scenes": [
         {"setting": "hospital", "time_of_day": "night",
          "characters": [{"name": "Mother", "pose": "hands_on_head", "expression": "worried"}]},
-        {"setting": "street", "time_of_day": "dusk", "characters": [{"name": "Father", "pose": "dance"}]}]}
+        {"setting": "street", "time_of_day": "dusk", "characters": [{"name": "Father", "pose": "moonwalk"}]}]}
     _model(monkeypatch, [json.dumps(cast), json.dumps(scenes)])
     out = direct.direct_scenes(_settings(), SCRIPT)
     assert {c["name"]: c["voice"] for c in out["cast"]} == {"MOTHER": "girl_1", "FATHER": "boy_1"}

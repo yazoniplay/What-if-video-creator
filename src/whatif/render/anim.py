@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from whatif.render.characters import _ARM_POSES, CharAnim, Joints
+from whatif.render.characters import _ARM_POSES, SEATED_REST, CharAnim, Joints
 
 TAU = math.tau
 ENTRY_START = 0.15        # seconds before a new arrival starts walking
@@ -66,9 +66,12 @@ def entrance_for(x_fraction: float, width: int, margin: float = 220.0) -> Entran
     return Entrance(start, max(ENTRY_MIN, abs(start) / ENTRY_SPEED))
 
 
-def _arms(pose: str, t: float, settle_from: float, talking: bool, seed: int) -> tuple[Joints, Joints]:
+def _arms(pose: str, t: float, settle_from: float, talking: bool, seed: int,
+          seated: bool = False) -> tuple[Joints, Joints]:
     stand_r, stand_l = _ARM_POSES["stand"]
-    pose_r, pose_l = _ARM_POSES[pose]
+    if seated and pose in ("stand", "hold", "write"):
+        stand_r, stand_l = SEATED_REST
+    pose_r, pose_l = (stand_r, stand_l) if (seated and pose == "stand") else _ARM_POSES[pose]
     k = ease_in_out((t - settle_from) / POSE_SETTLE)
     right, left = _mix(stand_r, pose_r, k), _mix(stand_l, pose_l, k)
 
@@ -81,6 +84,30 @@ def _arms(pose: str, t: float, settle_from: float, talking: bool, seed: int) -> 
         right, left = _add(right, hx=0.004 * shake), _add(left, hx=-0.004 * shake)
     elif pose == "point":
         right = _add(right, hy=0.012 * math.sin(TAU * 1.2 * t))
+    elif pose == "clap":
+        c = 0.5 + 0.5 * math.sin(TAU * 3.2 * t + seed)  # hands part and meet
+        right, left = _add(right, hx=0.07 * (1 - c), hy=-0.02 * c), _add(left, hx=-0.07 * (1 - c), hy=-0.02 * c)
+    elif pose in ("jump", "cheer"):
+        pump = math.sin(TAU * (1.4 if pose == "jump" else 2.0) * t + seed)
+        right, left = _add(right, hy=0.05 * pump, ey=0.03 * pump), _add(left, hy=0.05 * pump, ey=0.03 * pump)
+    elif pose == "dance":
+        a = math.sin(TAU * 1.6 * t + seed)
+        right, left = _add(right, hy=-0.12 * a, ey=-0.05 * a), _add(left, hy=0.12 * a, ey=0.05 * a)
+    elif pose == "shrug":
+        up = 0.5 + 0.5 * math.sin(TAU * 0.9 * t)
+        right, left = _add(right, ey=-0.04 * up, hy=-0.05 * up), _add(left, ey=-0.04 * up, hy=-0.05 * up)
+    elif pose == "think":
+        right = _add(right, hy=0.012 * math.sin(TAU * 0.8 * t))
+    elif pose == "raise_hand":
+        right = _add(right, hx=0.012 * math.sin(TAU * 1.3 * t + seed))
+    elif pose == "laugh":
+        s2 = math.sin(TAU * 6.0 * t)
+        right, left = _add(right, hy=0.012 * s2), _add(left, hy=0.012 * s2)
+    elif pose == "cry":
+        s2 = math.sin(TAU * 4.0 * t)
+        right, left = _add(right, hx=0.006 * s2), _add(left, hx=-0.006 * s2)
+    elif pose == "write":
+        right = _add(right, hx=0.03 * math.sin(TAU * 2.6 * t), hy=0.01 * math.sin(TAU * 5.2 * t))
     elif pose == "hold":
         right, left = _add(right, ey=0.004 * sway, hy=0.006 * sway), _add(left, ey=0.004 * sway, hy=0.006 * sway)
     else:
@@ -95,7 +122,7 @@ def _arms(pose: str, t: float, settle_from: float, talking: bool, seed: int) -> 
 
 
 def character_anim(*, pose: str, scale: float, x_fraction: float, width: int, t: float,
-                   entrance: Entrance | None, talking: bool, seed: int) -> CharAnim:
+                   entrance: Entrance | None, talking: bool, seed: int, seated: bool = False) -> CharAnim:
     """State of one character `t` seconds into its beat."""
     dx, walk, stride = 0.0, None, 1.0
     settle_from = 0.0
@@ -108,13 +135,30 @@ def character_anim(*, pose: str, scale: float, x_fraction: float, width: int, t:
             stride = clamp((1.0 - progress) * 4.0)  # settle into a stop
     breathe = 3.0 * scale * math.sin(TAU * 0.55 * t + seed)
     step = 6.0 * scale * abs(math.sin((walk or 0.0) * math.pi)) if walk is not None else 0.0
-    arm_r, arm_l = _arms(pose, t, settle_from, talking, seed)
+    arm_r, arm_l = _arms(pose, t, settle_from, talking, seed, seated)
     if walk is not None:  # arms swing with the stride rather than holding the pose
         swing = 0.05 * stride * math.sin(walk * TAU)
         stand_r, stand_l = _ARM_POSES["stand"]
         arm_r, arm_l = _add(stand_r, hx=swing, ex=swing * 0.5), _add(stand_l, hx=-swing, ex=-swing * 0.5)
+    lean, shake, expression = 0.6 * math.sin(TAU * 0.3 * t + seed), 0.0, None
+    if walk is None and not seated:
+        if pose in ("jump", "cheer"):
+            rate = 1.4 if pose == "jump" else 2.0
+            hop = abs(math.sin(math.pi * rate * t + seed)) ** 0.8
+            step = (70.0 if pose == "jump" else 28.0) * scale * hop
+        elif pose == "dance":
+            lean = 5.0 * math.sin(TAU * 0.8 * t + seed)
+            step = 9.0 * scale * abs(math.sin(TAU * 1.6 * t + seed))
+        elif pose == "clap":
+            step = 3.0 * scale * abs(math.sin(TAU * 1.6 * t + seed))
+    if pose == "laugh":
+        shake = 3.0 * scale * math.sin(TAU * 7.0 * t)
+        expression = "happy"
+    elif pose == "cry":
+        shake = 1.5 * scale * math.sin(TAU * 4.0 * t)
+        expression = "worried"
     return CharAnim(
-        dx=dx, bob=breathe - step, lean=0.6 * math.sin(TAU * 0.3 * t + seed),
+        dx=dx + shake, bob=breathe - step, lean=lean, seated=seated, expression=expression,
         arm_r=arm_r, arm_l=arm_l, walk=walk, stride=stride,
         mouth=mouth_level(t, seed) if talking else 0.0,
         blink=blinking(t, seed),

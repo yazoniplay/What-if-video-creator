@@ -17,7 +17,9 @@ from typing import Any
 
 from whatif import llm
 from whatif.config import Settings
-from whatif.render.spec import EXPRESSIONS, HAIR, HOLDING, POSES, SETTINGS, CharacterSpec
+from whatif.render import scenery
+from whatif.render.spec import EXPRESSIONS, EXTRAS, HAIR, HOLDING, MAX_PROPS, POSES, SETTINGS, CharacterSpec
+from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
 BATCH_SIZE = 10
@@ -26,17 +28,6 @@ CAPTION_WORDS = 9
 
 # Distinct, muted outfit colours used when the model gives none.
 _FALLBACK_OUTFITS = ("#451f3e", "#40562f", "#439c8c", "#c2563f", "#3a4a6b", "#d9a441", "#8a4f7d")
-
-_SETTING_KEYWORDS = (
-    ("hospital", ("hospital", "delivery room", "operating", "clinic", "ward", "surgery", "ambulance")),
-    ("classroom", ("classroom", "school", "lecture", "university", "campus")),
-    ("office", ("office", "boardroom", "meeting room", "laboratory", "lab ", "bank", "courtroom", "studio")),
-    ("home", ("home", "kitchen", "bedroom", "living room", "apartment", "house", "dinner")),
-    ("desert", ("desert", "dune", "canyon", "sahara")),
-    ("forest", ("forest", "jungle", "woods", "farm", "field", "park", "mountain", "lake")),
-    ("space", ("space", "orbit", "moon", "mars", "station", "planet")),
-    ("street", ("street", "city", "road", "highway", "airport", "market", "square", "stadium", "bridge")),
-)
 
 CAST_PROMPT = """You are the art director of a flat 2D animated explainer using
 round-headed stick figures. Given the characters that appear in the video and
@@ -64,11 +55,21 @@ ONLY a JSON object, no prose and no code fences:
   "setting": "%s",
   "time_of_day": "day|dusk|night",
   "characters": [{"name": string, "pose": "%s", "expression": "%s", "holding": "baby|clipboard|book|null"}],
+  "props": [{"name": "%s"}],
+  "extras": "%s|null",
   "counter": {"label": string, "from": number, "to": number} | null
 }]}
 Rules:
 - Exactly one entry per beat, in order. Use only the character names listed for
   that beat, each at most once.
+- The picture must match the narration. A birthday is "home" with a cake and
+  balloons, a school scene is "classroom" with students, breakfast is "kitchen".
+  "props" lists up to 3 objects the narration actually mentions or implies;
+  use [] when none fit. "extras" adds background people: "students" in a
+  classroom, "crowd" for parties, sport or cheering, "passersby" on streets
+  and in parks, "family" at gatherings; null when the scene is intimate.
+- Vary the action: use clap, jump, cheer, dance, shrug, think, raise_hand,
+  laugh, cry or write when the beat describes it, not only stand, wave or point.
 - Pick the setting that best matches the beat's location; if the place is not
   covered, choose the closest one by mood (an ocean, a rooftop or a stadium is
   "street"; a lab or a bank is "office").
@@ -80,7 +81,7 @@ Rules:
   invent or estimate a number. Otherwise use null.
 - Pose and expression should match what happens in the beat. Use "baby",
   "clipboard" or "book" only when the beat clearly involves that object.""" % (
-    "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS),
+    "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS), "|".join(PROPS), "|".join(EXTRAS),
 )
 
 
@@ -89,11 +90,7 @@ def _key(name: str) -> str:
 
 
 def guess_setting(text: str) -> str:
-    lowered = f" {text.lower()} "
-    for setting, words in _SETTING_KEYWORDS:
-        if any(word in lowered for word in words):
-            return setting
-    return "street"
+    return scenery.guess_setting(text) or "street"
 
 
 def _characters_of(beats: list[dict]) -> list[str]:
@@ -224,6 +221,20 @@ def flat_words(text: str) -> list[str]:
     return re.sub(r"[^\w']+", " ", text.lower()).split()
 
 
+def _props(raw: Any, narration: str, setting: str) -> list[dict]:
+    """Model-chosen props when valid, otherwise what the narration implies."""
+    names: list[str] = []
+    if isinstance(raw, list):
+        for item in raw:
+            name = item.get("name") if isinstance(item, dict) else item
+            if isinstance(name, str) and name in PROPS and name not in names:
+                names.append(name)
+    if not names:
+        return scenery.guess_props(narration, setting)
+    return [{"name": n, "x": scenery.SLOTS[i], "scale": 1.0, "layer": "back"}
+            for i, n in enumerate(names[:scenery.MAX_AUTO_PROPS])]
+
+
 def _layout(count: int) -> list[float]:
     if count == 1:
         return [0.5]
@@ -268,6 +279,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
         say(f"Directing beats {offset + 1}-{offset + len(batch)} of {len(beats)}")
         directed = _direct_batch(settings, batch, say)
         for beat, choice in zip(batch, directed):
+            narration = str(beat.get("narration", ""))
             names = [_key(n) for n in beat.get("characters") or [] if isinstance(n, str) and _key(n) in cast]
             names = list(dict.fromkeys(names))[:6]
             chosen = {_key(c["name"]): c for c in choice.get("characters", [])
@@ -280,12 +292,13 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                     **{k: v for k, v in cast[name].items() if k != "voice"}, "name": name,
                     "x": round(x, 3),
                     "facing": "right" if x < 0.5 else "left",
-                    "pose": _pick(pick.get("pose"), POSES, "stand"),
+                    "pose": _pick(pick.get("pose"), POSES, scenery.guess_pose(narration) or "stand"),
                     "expression": _pick(pick.get("expression"), EXPRESSIONS, "neutral"),
                     "holding": _pick(pick.get("holding"), HOLDING, None),
                     "label": name if name not in previous else None,
                 })
-            setting = _pick(choice.get("setting"), SETTINGS, guess_setting(str(beat.get("setting", ""))))
+            setting = _pick(choice.get("setting"), SETTINGS,
+                            scenery.guess_setting(str(beat.get("setting", ""))) or scenery.guess_setting(narration) or "street")
             if setting != previous_setting:  # a new place re-introduces everyone on screen
                 for person in people:
                     person["label"] = person["label"] or _key(str(person.get("name", "")))
@@ -296,6 +309,13 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 "time_of_day": _pick(choice.get("time_of_day"), ("day", "dusk", "night"), "day"),
                 "characters": people, "caption": caption, "highlight": highlight,
             }
+            scene["props"] = _props(choice.get("props"), narration, setting)
+            if "extras" in choice and choice["extras"] is None:
+                extras = None
+            else:
+                extras = _pick(choice.get("extras"), EXTRAS, scenery.guess_extras(narration, setting))
+            if extras:
+                scene["extras"] = extras
             counter = _valid_counter(choice.get("counter"), str(beat.get("narration", "")))
             if counter:
                 scene["counter"] = counter

@@ -11,13 +11,18 @@ from typing import Any
 
 from whatif.render.svg import BLACK, is_hex
 
-POSES = ("stand", "wave", "hands_on_head", "arms_out", "hold", "point")
+STATIC_POSES = ("stand", "wave", "hands_on_head", "arms_out", "hold", "point")
+ACTIONS = ("clap", "jump", "cheer", "dance", "shrug", "think", "raise_hand", "laugh", "cry", "write")
+POSES = STATIC_POSES + ACTIONS
 EXPRESSIONS = ("neutral", "happy", "surprised", "worried")
 HAIR = ("none", "short", "bun", "long", "cap")
 HOLDING = (None, "baby", "clipboard", "book")
 SETTINGS = (
     "hospital", "street", "classroom", "desert", "home", "office", "forest", "space",
+    "kitchen", "bedroom", "playground", "park", "beach", "restaurant",
 )
+EXTRAS = ("students", "crowd", "passersby", "family")
+MAX_PROPS = 8
 MAX_CHARACTERS = 6
 
 
@@ -58,6 +63,10 @@ class CharacterSpec:
     holding: str | None = None
     label: str | None = None
     name: str | None = None  # stable identity across beats; used to match speakers
+    seated: bool = False
+    depth: float = 0.0       # 0 = foreground, 1 = far back (extras)
+    travel: float = 0.0      # px per second across the screen (passersby); 0 = stays put
+    extra: bool = False      # background character: no label, no dialogue
 
     @classmethod
     def from_dict(cls, raw: dict) -> "CharacterSpec":
@@ -79,6 +88,10 @@ class CharacterSpec:
             holding=_pick(raw.get("holding"), HOLDING, None),
             label=label.strip().upper()[:18] if isinstance(label, str) and label.strip() else None,
             name=str(raw["name"]).strip().upper() if isinstance(raw.get("name"), str) and raw["name"].strip() else None,
+            seated=bool(raw.get("seated", False)),
+            depth=_number(raw.get("depth"), d.depth, 0.0, 1.0),
+            travel=_number(raw.get("travel"), d.travel, -600.0, 600.0),
+            extra=bool(raw.get("extra", False)),
         )
 
 
@@ -104,6 +117,25 @@ class CounterSpec:
 
 
 @dataclass(frozen=True)
+class PropSpec:
+    name: str
+    x: float = 0.5
+    scale: float = 1.0
+    layer: str = "back"  # "back" = behind characters, "front" = in front of them
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "PropSpec | None":
+        from whatif.render.props import PROPS
+
+        if isinstance(raw, str):
+            raw = {"name": raw}
+        if not isinstance(raw, dict) or raw.get("name") not in PROPS:
+            return None
+        return cls(raw["name"], _number(raw.get("x"), 0.5, 0.0, 1.0), _number(raw.get("scale"), 1.0, 0.4, 2.2),
+                   _pick(raw.get("layer"), ("back", "front"), "back"))
+
+
+@dataclass(frozen=True)
 class SceneSpec:
     setting: str = "street"
     time_of_day: str = "day"  # day | night | dusk
@@ -111,6 +143,9 @@ class SceneSpec:
     caption: str = ""
     highlight: str = ""
     counter: CounterSpec | None = None
+    props: tuple[PropSpec, ...] = field(default_factory=tuple)
+    extras: str | None = None       # one of EXTRAS: background characters
+    extras_count: int = 0  # 0 = the renderer's default for that kind
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SceneSpec":
@@ -128,4 +163,8 @@ class SceneSpec:
             caption=str(raw.get("caption") or "").strip(),
             highlight=str(raw.get("highlight") or "").strip(),
             counter=CounterSpec.from_dict(raw.get("counter")),
+            props=tuple(p for p in (PropSpec.from_dict(r) for r in (raw.get("props") or [])[:MAX_PROPS]) if p)
+            if isinstance(raw.get("props"), list) else (),
+            extras=_pick(raw.get("extras"), EXTRAS, None),
+            extras_count=int(_number(raw.get("extras_count"), 0, 0, 8)),
         )

@@ -21,11 +21,12 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from whatif.render import anim
+from whatif.render import anim, extras
 from whatif.render import shots as shotlib
 from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background, draw_dust
 from whatif.render.characters import Drawn, draw_character
 from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, _label, counter_svg
+from whatif.render.props import draw_prop
 from whatif.render.spec import CharacterSpec
 from whatif.render.svg import Canvas, el, group, rect
 from whatif.render.timeline import BeatPlan
@@ -74,6 +75,7 @@ class BeatAnimator:
         self.plan = plan
         self.seed = seed
         self.scene = plan.scene
+        self.extras = extras.make_extras(self.scene, seed)
         self.order = sorted(range(len(self.scene.characters)), key=lambda i: self.scene.characters[i].scale)
         self.entrances = {}
         for i, ch in enumerate(self.scene.characters):
@@ -107,12 +109,23 @@ class BeatAnimator:
         world = group(ambient, filter=cv.blur(BG_BLUR * 0.6)) if ambient else ""
         labels = []
         framing = shotlib.shot_at(self.plan.shots, t).framing
+        for prop in self.scene.props:
+            if prop.layer == "back":
+                world += draw_prop(prop.name, prop.x * WIDTH, ground, prop.scale, t)
+        back_ground = ground * extras.BACK_GROUND
+        for person in self.extras:  # further back than the cast, drawn first
+            state = person.state(t, WIDTH)
+            sp = person.spec
+            world += el("ellipse", cx=sp.x * WIDTH + state.dx, cy=back_ground, rx=70 * sp.scale,
+                        ry=12 * sp.scale, fill="#000", opacity=0.2)
+            world += draw_character(cv, sp, WIDTH, HEIGHT, back_ground, anim=state).body
+            world += person.desk(back_ground, WIDTH, t)
         for i in self.order:
             ch = self.scene.characters[i]
             state = anim.character_anim(
                 pose=ch.pose, scale=ch.scale, x_fraction=ch.x, width=WIDTH, t=t,
                 entrance=self.entrances.get(i), talking=self.plan.speaking(ch.name, t),
-                seed=_seed_for(ch, i))
+                seed=_seed_for(ch, i), seated=ch.seated)
             world += el("ellipse", cx=ch.x * WIDTH + state.dx, cy=ground, rx=70 * ch.scale,
                         ry=12 * ch.scale, fill="#000", opacity=0.28)
             drawn = draw_character(cv, ch, WIDTH, HEIGHT, ground, anim=state)
@@ -123,6 +136,9 @@ class BeatAnimator:
                     head_r=drawn.head_r * zoom, top_y=(drawn.top_y - top) * zoom)
                 if LABEL_EDGE < on_screen.head_x < WIDTH - LABEL_EDGE and 0 < on_screen.top_y < HEIGHT:
                     labels.append(_label(cv, ch.label, on_screen, avoid_top=30))
+        for prop in self.scene.props:
+            if prop.layer == "front":
+                world += draw_prop(prop.name, prop.x * WIDTH, ground, prop.scale, t)
         camera = f"scale({zoom:.5f}) translate({-left:.2f} {-top:.2f})"
         front = draw_dust(t, WIDTH, HEIGHT, self.seed)
         if self.scene.counter:

@@ -6,6 +6,7 @@ characters stand on a ground line just below it.
 
 from __future__ import annotations
 
+import math
 import random
 from typing import Callable
 
@@ -346,3 +347,129 @@ def draw_dust(t: float, w: int, h: int, seed: int = 7, count: int = 26) -> str:
         x, y = (x0 + drift * t) % w, (y0 - rise * t) % h
         out += circle(x, y, r, "#fff6e0", opacity=0.12 + 0.3 * (0.5 + 0.5 * math.sin(t * 0.9 + phase)))
     return out
+
+
+# ------------------------------------------------------------ more settings
+_PALETTES.update({
+    "kitchen": dict(wall="#6f9a92", floor="#4a4038", trim="#5d8880"),
+    "bedroom": dict(wall="#7a7fa6", floor="#4a3f4a", trim="#686d92"),
+    "restaurant": dict(wall="#8a5a48", floor="#3d2f29", trim="#6f4536"),
+})
+
+
+def kitchen(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["kitchen"], tod)
+    body += _window(w * 0.36, h * 0.12, w * 0.2, h * 0.22, tod)
+    body += rect(w * 0.34, h * 0.34, w * 0.24, h * 0.012, "#d9dde2")
+    for i, dx in enumerate((0.38, 0.45, 0.52)):
+        body += rect(w * dx, h * 0.3, w * 0.025, h * 0.04, "#b86a4a") + circle(w * (dx + 0.0125), h * 0.29, h * 0.022, "#4a8a56")
+    body += rect(0, fy - h * 0.2, w, h * 0.2, tint("#5f8f86", tod))
+    for i in range(8):
+        body += rect(i * w / 8 + 6, fy - h * 0.19, w / 8 - 12, h * 0.17, tint("#6a9c92", tod), stroke=tint("#4d7a72", tod), stroke_width=2) + rect(
+            i * w / 8 + w / 16 - 28, fy - h * 0.165, 56, 7, "#d9b44a", rx=3)
+    body += rect(0, fy - h * 0.215, w, h * 0.02, tint("#d9a066", tod))
+    for x in (0.04, 0.66, 0.82):
+        body += rect(w * x, h * 0.1, w * 0.13, h * 0.16, tint("#5a8880", tod), stroke=tint("#4d7a72", tod), stroke_width=2, rx=4)
+    return body
+
+
+def bedroom(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["bedroom"], tod)
+    body += _window(w * 0.62, h * 0.13, w * 0.2, h * 0.28, tod)
+    body += rect(w * 0.58, h * 0.1, w * 0.04, h * 0.36, "#c9707a", rx=6) + rect(w * 0.82, h * 0.1, w * 0.04, h * 0.36, "#c9707a", rx=6)
+    body += rect(w * 0.12, h * 0.16, w * 0.1, h * 0.15, "#e8d3a8", stroke="#7d6244", stroke_width=6) + circle(w * 0.17, h * 0.235, h * 0.04, "#e0554a")
+    body += ellipse(w * 0.5, h * 0.9, w * 0.3, h * 0.045, "#5a4a8a", opacity=0.5)
+    return body
+
+
+def restaurant(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["restaurant"], tod)
+    body += rect(0, fy - h * 0.24, w, h * 0.24, tint("#5a3a2e", tod))
+    for i in range(3):
+        wx = w * (0.08 + i * 0.32)
+        body += _window(wx, h * 0.1, w * 0.2, h * 0.26, tod)
+    for i in range(4):
+        lx = w * (0.15 + i * 0.23)
+        body += line(lx, 0, lx, h * 0.1, "#2b2f36", 3) + path(f"M{lx - 36:.0f},{h * 0.15:.0f} Q{lx:.0f},{h * 0.05:.0f} {lx + 36:.0f},{h * 0.15:.0f} Z", "#d9a066") + circle(lx, h * 0.17, 90, "#ffd98a", opacity=0.12)
+    return body
+
+
+def _grass(cv: Canvas, w: int, h: int, tod: str, light: str = "#6fae5a") -> str:
+    fy = h * FLOOR
+    return rect(0, fy, w, h - fy, cv.linear([(0, tint(light, tod)), (1, darken(tint(light, tod), 0.3))]))
+
+
+def _sky(cv: Canvas, w: int, h: int, tod: str, rng: random.Random, to: float = 0.7) -> str:
+    top, bot = {"day": ("#6fa2d4", "#cfe6f2"), "dusk": ("#4f4073", "#f0a06a"), "night": ("#070c20", "#1b2a52")}[tod]
+    out = rect(0, 0, w, h * to, cv.linear([(0, top), (1, bot)]))
+    if tod == "night":
+        out += "".join(circle(rng.uniform(0, w), rng.uniform(0, h * 0.5), rng.choice((1.2, 1.8, 2.4)), "#f1efd8", opacity=rng.uniform(0.4, 0.95)) for _ in range(50))
+        out += circle(w * 0.84, h * 0.14, h * 0.05, "#f1efd8")
+    else:
+        out += circle(w * 0.84, h * 0.15, h * 0.06, "#fff2b0" if tod == "day" else "#ffd08a", opacity=0.95)
+    return out
+
+
+def playground(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng)
+    for k, (base, col) in enumerate(((0.62, "#7fae6a"), (0.68, "#5f9a55"))):
+        pts, x = [f"0,{fy}"], 0.0
+        while x <= w + 100:
+            pts.append(f"{x:.0f},{h * base - rng.uniform(0, h * 0.06):.0f}")
+            x += w / 6
+        pts.append(f"{w},{fy}")
+        body += el_poly(pts, tint(col, tod))
+    body += _grass(cv, w, h, tod)
+    body += rect(0, fy + h * 0.02, w, h * 0.05, tint("#c9a66a", tod), opacity=0.7)
+    return body
+
+
+def park(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng)
+    x = -30.0
+    while x < w + 30:
+        r = rng.uniform(h * 0.08, h * 0.14)
+        body += rect(x - 6, h * 0.5, 12, h * 0.15, tint("#6b4a35", tod)) + circle(x, h * 0.49, r, tint(rng.choice(("#3f7a4a", "#4a8a56", "#35693f")), tod))
+        x += rng.uniform(w * 0.08, w * 0.14)
+    body += _grass(cv, w, h, tod, "#5fa04e")
+    body += path(f"M{w * 0.35:.0f},{h:.0f} Q{w * 0.5:.0f},{h * 0.76:.0f} {w * 0.65:.0f},{h:.0f} Z", tint("#cdb88a", tod))
+    return body
+
+
+def beach(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng, 0.58)
+    body += rect(0, h * 0.58, w, fy - h * 0.58, cv.linear([(0, tint("#3f86b8", tod)), (1, tint("#2f6a98", tod))]))
+    body += rect(0, fy, w, h - fy, cv.linear([(0, tint("#e6cf9a", tod)), (1, darken(tint("#e6cf9a", tod), 0.25))]))
+    body += path(f"M0,{fy:.0f} Q{w * 0.25:.0f},{fy - 22:.0f} {w * 0.5:.0f},{fy:.0f} T{w:.0f},{fy:.0f} V{fy + 10:.0f} H0 Z", tint("#f4f1e4", tod), opacity=0.85)
+    return body
+
+
+BACKGROUNDS.update({"kitchen": kitchen, "bedroom": bedroom, "restaurant": restaurant,
+                    "playground": playground, "park": park, "beach": beach})
+
+_old_ambient = draw_ambient
+
+
+def draw_ambient(setting: str, tod: str, t: float, w: int, h: int, seed: int = 7) -> str:  # noqa: F811
+    rng = random.Random(f"ambient-{setting}-{seed}")
+    if setting in ("playground", "park") and tod != "night":
+        return _clouds(w, h, t, tod, rng, 0.3)
+    if setting == "beach":
+        out = _clouds(w, h, t, tod, rng, 0.3) if tod != "night" else _twinkle(w, h, t, rng)
+        fy = h * FLOOR
+        for i in range(5):
+            y = h * 0.6 + i * (fy - h * 0.6) / 5.5
+            amp = 5 + i * 1.5
+            d = f"M0,{y:.1f} " + " ".join(
+                f"L{x:.0f},{y + amp * math.sin(x / 90 + t * (0.9 + i * 0.15) + i):.1f}" for x in range(0, w + 40, 40))
+            out += path(d, "none", stroke="#ffffff", stroke_width=3, opacity=0.3)
+        return out
+    if setting == "restaurant":
+        return _twinkle(w, h, t, rng, 5) if tod == "night" else ""
+    return _old_ambient(setting, tod, t, w, h, seed)

@@ -1,0 +1,80 @@
+"""Settings, props, extras and actions follow the narration; the renderer draws them."""
+
+import pytest
+
+from whatif.render import anim, animate, extras, props, scenery, shots
+from whatif.render.spec import ACTIONS, SceneSpec
+from whatif.render.timeline import BeatPlan
+
+
+def test_birthday_gets_a_cake_not_a_street():
+    text = "She blew out the candles on her birthday cake."
+    setting = scenery.guess_setting(text)
+    assert setting == "home"
+    assert scenery.guess_props(text, setting)[0]["name"] == "cake"
+    assert scenery.guess_extras(text, setting) == "family"
+
+
+@pytest.mark.parametrize("text,setting", [
+    ("The students filed into the classroom.", "classroom"),
+    ("Breakfast in the kitchen.", "kitchen"),
+    ("At recess the kids ran to the playground.", "playground"),
+    ("Waves rolled over the beach.", "beach"),
+    ("They ordered at the restaurant.", "restaurant"),
+])
+def test_setting_keywords(text, setting):
+    assert scenery.guess_setting(text) == setting
+
+
+def test_actions_follow_narration():
+    assert scenery.guess_pose("The crowd began to clap.") == "clap"
+    assert scenery.guess_pose("He started to dance") == "dance"
+    assert scenery.guess_pose("Nothing special here") is None
+
+
+def test_props_are_capped_and_valid():
+    found = scenery.guess_props("a birthday party with balloons, gifts, a trophy, a tv and a car", "home")
+    assert len(found) <= scenery.MAX_AUTO_PROPS and all(p["name"] in props.PROPS for p in found)
+
+
+def test_every_prop_draws_over_time():
+    for name in props.PROPS:
+        assert props.draw_prop(name, 900, 900, 1.0, 0.0).startswith("<g")
+        assert props.draw_prop(name, 900, 900, 1.0, 1.3)
+
+
+def test_unknown_props_and_extras_fall_back():
+    spec = SceneSpec.from_dict({"setting": "home", "extras": "aliens",
+                                "props": [{"name": "nope"}, {"name": "cake", "x": 0.2}]})
+    assert spec.extras is None and [p.name for p in spec.props] == ["cake"]
+
+
+@pytest.mark.parametrize("pose", ACTIONS)
+def test_every_action_animates(pose):
+    states = [anim.character_anim(pose=pose, scale=1.0, x_fraction=0.5, width=1920, t=t, entrance=None,
+                                  talking=False, seed=3) for t in (1.0, 1.2, 1.4)]
+    assert all(len(s.arm_r) == 4 for s in states)
+    assert len({(s.arm_r, s.bob, s.dx) for s in states}) > 1  # it actually moves
+
+
+def test_extras_are_reproducible_and_move():
+    scene = SceneSpec.from_dict({"setting": "street", "extras": "passersby"})
+    a, b = extras.make_extras(scene, 7), extras.make_extras(scene, 7)
+    assert [e.spec for e in a] == [e.spec for e in b] and a
+    walker = a[0]
+    assert walker.state(1.0, 1920).dx != walker.state(2.0, 1920).dx
+    assert walker.state(1.0, 1920).walk is not None
+
+
+def test_scene_with_props_and_crowd_renders_a_frame():
+    scene = SceneSpec.from_dict({
+        "setting": "classroom", "extras": "students", "props": [{"name": "bookshelf", "x": 0.9}],
+        "characters": [{"name": "T", "pose": "raise_hand", "seated": True, "x": 0.5}]})
+    plan = BeatPlan(0, 0.0, 4.0, scene, shots=shots.plan_shots(4.0, [], [], 1))
+    assert len(animate.BeatAnimator(plan, 7).frame(1.0)) == 1920 * 1080 * 3
+
+
+def test_birthday_is_not_a_baby():
+    from whatif.render.video import scene_for_beat
+    scene = scene_for_beat({"narration": "Happy birthday to Mia", "characters": ["Mia"]}, 0)
+    assert scene.characters[0].holding is None

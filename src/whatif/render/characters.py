@@ -30,7 +30,19 @@ _ARM_POSES: dict[str, tuple[tuple, tuple]] = {
     "arms_out": ((0.15, 0.08, 0.25, 0.02), (-0.15, 0.08, -0.25, 0.02)),
     "hold": ((0.13, 0.13, 0.05, 0.10), (-0.13, 0.13, -0.05, 0.10)),
     "point": ((0.14, 0.05, 0.27, 0.02), (-0.06, 0.15, -0.055, 0.30)),
+    # Base poses for animated actions; anim.py adds the motion on top.
+    "clap": ((0.10, 0.13, 0.03, 0.09), (-0.10, 0.13, -0.03, 0.09)),
+    "jump": ((0.14, 0.02, 0.20, -0.08), (-0.14, 0.02, -0.20, -0.08)),
+    "cheer": ((0.12, -0.02, 0.15, -0.20), (-0.12, -0.02, -0.15, -0.20)),
+    "dance": ((0.15, 0.06, 0.24, 0.0), (-0.15, 0.06, -0.24, 0.0)),
+    "shrug": ((0.12, 0.08, 0.17, 0.0), (-0.12, 0.08, -0.17, 0.0)),
+    "think": ((0.10, 0.07, 0.03, -0.05), (-0.06, 0.15, -0.02, 0.12)),
+    "raise_hand": ((0.07, -0.05, 0.08, -0.24), (-0.06, 0.15, -0.055, 0.30)),
+    "laugh": ((0.13, 0.13, 0.05, 0.10), (-0.13, 0.13, -0.05, 0.10)),
+    "cry": ((0.09, 0.0, 0.035, -0.14), (-0.09, 0.0, -0.035, -0.14)),
+    "write": ((0.12, 0.0, 0.22, -0.06), (-0.06, 0.15, -0.055, 0.30)),
 }
+SEATED_REST: tuple[tuple, tuple] = ((0.10, 0.14, 0.16, 0.19), (-0.10, 0.14, -0.16, 0.19))  # hands forward, on a desk
 
 
 Joints = tuple[float, float, float, float]  # elbow x/y, hand x/y in units of H
@@ -50,6 +62,8 @@ class CharAnim:
     mouth: float = 0.0        # 0 closed .. 1 wide open
     blink: bool = False
     head_tilt: float = 0.0    # degrees
+    seated: bool = False      # sitting: hips lowered, thighs forward
+    expression: str | None = None  # overrides the spec's expression (laughing, crying)
 
 
 @dataclass(frozen=True)
@@ -194,7 +208,15 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
     hip_top, foot_base = hip_y - 0.02 * H, -0.04 * H
     leg_len = foot_base - hip_top
     leg_parts, foot_parts = [], []
+    drop = 0.14 * H if anim.seated else 0.0
     for index, sx in enumerate((-1, 1)):
+        if anim.seated:  # thigh straight forward from the hip, shin straight down
+            hx, hy = sx * 0.045 * H, hip_top + drop
+            kx = hx + (0.16 + 0.02 * index) * H
+            leg_parts.append(el("polyline", points=f"{hx:.1f},{hy:.1f} {kx:.1f},{hy:.1f} {kx:.1f},{foot_base:.1f}", fill="none",
+                                stroke=ch.pants, stroke_width=0.036 * H, stroke_linecap="round", stroke_linejoin="round"))
+            foot_parts.append(ellipse(kx + 0.02 * H, foot_base + 0.02 * H, 0.046 * H, 0.02 * H, ch.shoes))
+            continue
         swing, lift = 0.0, 0.0
         if anim.walk is not None:
             angle = math.sin((anim.walk + 0.5 * index) * math.tau)
@@ -232,7 +254,7 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
 
     clip = cv.uid("hc")
     cv.add_def(el("clipPath", circle(0, head_cy, hr), id=clip))
-    face = _face(hr, head_cy, ch.skin, ch.expression, ch.accessory == "glasses",
+    face = _face(hr, head_cy, ch.skin, anim.expression or ch.expression, ch.accessory == "glasses",
                  anim.mouth, anim.blink).replace("url(#CLIP)", f"url(#{clip})")
     behind_hair, front_hair = _hair(cv, ch.hair, ch.hair_color, hr, head_cy)
     tilt = f"rotate({anim.head_tilt:.2f} 0 {head_cy + hr * 0.9:.1f})"
@@ -241,8 +263,8 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
 
     # The head is drawn as its own groups so it can tilt while the body leans;
     # back hair stays behind the torso.
-    body = (hair_back + legs + feet + torso + placket + neck + "".join(arms)
-            + _held(ch.holding, H, ch.outfit) + head)
+    upper = hair_back + torso + placket + neck + "".join(arms) + _held(ch.holding, H, ch.outfit) + head
+    body = legs + feet + (group(upper, transform=f"translate(0 {drop:.1f})") if drop else upper)
     body_x = ch.x * canvas_w + anim.dx
     transform = f"translate({body_x:.1f},{ground_y + anim.bob:.1f}) rotate({anim.lean:.2f})"
     if ch.facing == "left":
@@ -250,7 +272,7 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
     return Drawn(
         body=group(body, transform=transform),
         head_x=body_x,
-        head_y=ground_y + anim.bob + head_cy,
+        head_y=ground_y + anim.bob + head_cy + drop,
         head_r=hr,
-        top_y=ground_y - H - (0.3 * hr if ch.hair in ("bun",) else 0),
+        top_y=ground_y - H + drop - (0.3 * hr if ch.hair in ("bun",) else 0),
     )
