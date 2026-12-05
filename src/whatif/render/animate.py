@@ -1,7 +1,7 @@
 """Render one beat as a real animated clip.
 
 Per beat: the static background is rasterized once and cached. Every frame
-then draws only what moves (ambient details, characters, labels) as a
+then draws only what moves (ambient details, characters) as a
 transparent SVG layer, composites it over the background, applies a slow
 camera move, and overlays the caption chunk for that moment. Frames are piped
 straight into FFmpeg.
@@ -24,8 +24,8 @@ from PIL import Image, ImageFilter
 from whatif.render import anim, extras
 from whatif.render import shots as shotlib
 from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background, draw_dust
-from whatif.render.characters import Drawn, draw_character
-from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, _label, counter_svg
+from whatif.render.characters import draw_character
+from whatif.render.compose import HEIGHT, WIDTH, RenderError, _caption, counter_svg
 from whatif.render.props import draw_prop
 from whatif.render.spec import CharacterSpec
 from whatif.render.svg import Canvas, el, group, rect
@@ -33,7 +33,6 @@ from whatif.render.timeline import BeatPlan
 
 CAPTION_POP = 0.12  # seconds for a caption to fade in
 BG_BLUR = 4.5      # background softness; characters stay sharp, as in the reference look
-LABEL_EDGE = 90     # labels hide while their character is this close to the screen edge
 
 
 def _rsvg(svg: str) -> Image.Image:
@@ -99,7 +98,7 @@ class BeatAnimator:
 
     def _dynamic(self, t: float, box: tuple[float, float, float, float]) -> Image.Image:
         """Moving layer in screen space: the world is drawn through the camera
-        transform (so close-ups stay sharp vector art); labels, dust and counters
+        transform (so close-ups stay sharp vector art); dust and counters
         are drawn on screen afterwards."""
         cv = Canvas(WIDTH, HEIGHT)
         left, top, right, _ = box
@@ -107,8 +106,6 @@ class BeatAnimator:
         ground = HEIGHT * (FLOOR + 0.15)
         ambient = draw_ambient(self.scene.setting, self.scene.time_of_day, t, WIDTH, HEIGHT, self.seed)
         world = group(ambient, filter=cv.blur(BG_BLUR * 0.6)) if ambient else ""
-        labels = []
-        framing = shotlib.shot_at(self.plan.shots, t).framing
         for prop in self.scene.props:
             if prop.layer == "back":
                 world += draw_prop(prop.name, prop.x * WIDTH, ground, prop.scale, t)
@@ -133,12 +130,6 @@ class BeatAnimator:
                 world += draw_prop("chair", ch.x * WIDTH + state.dx, ground, ch.scale * 1.6, t)
             drawn = draw_character(cv, ch, WIDTH, HEIGHT, ground, anim=state)
             world += drawn.body
-            if ch.label and framing in ("wide", "medium"):
-                on_screen = Drawn(
-                    body="", head_x=(drawn.head_x - left) * zoom, head_y=(drawn.head_y - top) * zoom,
-                    head_r=drawn.head_r * zoom, top_y=(drawn.top_y - top) * zoom)
-                if LABEL_EDGE < on_screen.head_x < WIDTH - LABEL_EDGE and 0 < on_screen.top_y < HEIGHT:
-                    labels.append(_label(cv, ch.label, on_screen, avoid_top=30))
         for prop in self.scene.props:
             if prop.layer == "front":
                 world += draw_prop(prop.name, prop.x * WIDTH, ground, prop.scale, t)
@@ -146,7 +137,7 @@ class BeatAnimator:
         front = draw_dust(t, WIDTH, HEIGHT, self.seed)
         if self.scene.counter:
             front += counter_svg(self.scene.counter, t)
-        return _rsvg(cv.document(group(world, transform=camera) + front + "".join(labels)))
+        return _rsvg(cv.document(group(world, transform=camera) + front))
 
     def frame(self, t: float) -> bytes:
         box = self._box(t)

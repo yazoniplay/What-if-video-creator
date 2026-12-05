@@ -97,22 +97,17 @@ def build_svg(spec: SceneSpec, seed: int = 7, motion_phase: float = 0.0) -> str:
     body = draw_background(cv, spec.setting, spec.time_of_day, seed)
     body += draw_ambient(spec.setting, spec.time_of_day, motion_phase * 4.0, WIDTH, HEIGHT, seed)
 
-    drawn = []
     # Back-to-front: smaller (farther) characters first.
     for index, ch in enumerate(sorted(spec.characters, key=lambda c: c.scale)):
         shadow = el("ellipse", cx=ch.x * WIDTH, cy=ground, rx=70 * ch.scale, ry=12 * ch.scale,
                     fill="#000", opacity=0.28)
         d = draw_character(cv, ch, WIDTH, HEIGHT, ground, motion_phase + index * 0.19)
         body += shadow + d.body
-        drawn.append((ch, d))
 
     body += rect(0, 0, WIDTH, HEIGHT, cv.radial(
         [(0.55, "#000", 0), (1, "#000", 0.5)], 0.5, 0.5, 0.75))
     if spec.time_of_day == "night":
         body += rect(0, 0, WIDTH, HEIGHT, "#050a1c", opacity=0.18)
-    for ch, d in drawn:
-        if ch.label:
-            body += _label(cv, ch.label, d, avoid_top=30)
     body += _caption(spec.caption, spec.highlight)
     return cv.document(body)
 
