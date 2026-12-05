@@ -1,5 +1,7 @@
 """Settings, props, extras and actions follow the narration; the renderer draws them."""
 
+import shutil
+
 import pytest
 
 from whatif.render import anim, animate, extras, props, scenery, shots
@@ -66,6 +68,7 @@ def test_extras_are_reproducible_and_move():
     assert walker.state(1.0, 1920).walk is not None
 
 
+@pytest.mark.skipif(not shutil.which("rsvg-convert"), reason="rsvg-convert missing")
 def test_scene_with_props_and_crowd_renders_a_frame():
     scene = SceneSpec.from_dict({
         "setting": "classroom", "extras": "students", "props": [{"name": "bookshelf", "x": 0.9}],
