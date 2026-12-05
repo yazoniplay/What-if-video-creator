@@ -80,8 +80,8 @@ def events_for(plans: Sequence, max_alarm: float = 6.0) -> list[Cue]:
             cues.append((start, "swoosh"))
         if scene.counter:
             cues.append((start + 2.1, "ding"))
-        if scene.tracker and scene.tracker.end > scene.tracker.start:
-            cues.append((start + 0.3 + hud.COUNT_SECONDS, "ding"))
+        if scene.tracker and math.floor(scene.tracker.end) > math.floor(scene.tracker.start):  # a whole unit ticked over
+            cues.append((min(start + 0.3 + max(hud.COUNT_SECONDS, plan.duration - 0.6), start + plan.duration - 0.1), "ding"))
         if any(p.name == "alarm_clock" for p in scene.props):
             t = 0.0
             while t < min(plan.duration, max_alarm):

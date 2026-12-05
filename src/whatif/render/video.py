@@ -17,6 +17,7 @@ import wave
 from pathlib import Path
 from typing import Any
 
+from whatif import announce
 from whatif.render import animate, compose, scenery, sfx as sound, timeline
 from whatif.render.spec import ChapterSpec, CharacterSpec, PropSpec, SceneSpec
 
@@ -251,17 +252,11 @@ def render_video(
 
     duration = _audio_duration(audio_path)
     scenes, speaker_names = _load_scenes(beats, directed)
-    chapters = 0
-    for at, beat in enumerate(beats):  # chapter cards for chapters after the first
-        heading = beat.get("chapter") if isinstance(beat, dict) else None
-        if isinstance(heading, str) and heading.strip():
-            chapters += 1
-            if chapters > 1 and not scenes[at].chapter and not scenes[at].title:
-                scenes[at] = dataclasses.replace(scenes[at], chapter=ChapterSpec(chapters, heading.strip()[:80]))
-    title = data.get("title")
-    if isinstance(title, str) and title.strip() and not any(sc.title for sc in scenes):
-        at = min(1, len(scenes) - 1)  # right after the intro beat
-        scenes[at] = dataclasses.replace(scenes[at], title=title.strip()[:90])
+    for at, spoken in announce.plan(beats, data.get("title") if isinstance(data, dict) else None).items():
+        if spoken.kind == "title" and not any(sc.title for sc in scenes):
+            scenes[at] = dataclasses.replace(scenes[at], title=spoken.heading[:90])
+        elif spoken.kind == "chapter" and not scenes[at].chapter:
+            scenes[at] = dataclasses.replace(scenes[at], chapter=ChapterSpec(spoken.number, spoken.heading[:80]))
     if timings is None and audio_path.with_suffix(".timestamps.json").exists():
         timings = audio_path.with_suffix(".timestamps.json")
     segments = _load_segments(timings)

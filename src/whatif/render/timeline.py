@@ -48,6 +48,7 @@ class BeatPlan:
     # Names on screen in the previous beat of the same place; they do not walk in again.
     present_before: frozenset[str] = frozenset()
     shots: list[shotlib.Shot] = field(default_factory=list)
+    announce: float | None = None  # seconds the narrator spends reading the title / chapter heading
 
     def speaking(self, name: str | None, t: float) -> bool:
         return bool(name) and any(k.name == name and k.start <= t < k.end for k in self.talks)
@@ -168,6 +169,9 @@ def build_plans(
             offset = float(seg["start"]) - start
             duration = float(seg["duration"])
             is_dialogue = seg.get("kind") == "dialogue"
+            if seg.get("kind") == "announcement":  # spoken over the card, which replaces the caption
+                plan.announce = duration
+                continue
             plan.captions += _chunks(_flatten_words(seg, duration), [] if is_dialogue else emphasis, offset)
             if is_dialogue and seg.get("speaker") in SPEAKERS:
                 speaker = seg["speaker"]

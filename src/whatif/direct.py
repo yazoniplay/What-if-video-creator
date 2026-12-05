@@ -15,7 +15,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from whatif import llm
+from whatif import announce, llm
 from whatif.config import Settings
 from whatif.render import scenery
 from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec
@@ -272,6 +272,27 @@ def _props(raw: Any, narration: str, setting: str, index: int = 0, clear_of: lis
     return scenery.place(names[:scenery.MAX_AUTO_PROPS], index, clear_of or [])
 
 
+def _tracker_levels(count: int, stated: dict[int, float]) -> list[float]:
+    """The clock at the END of every beat. Beats with a stated time use it; the ones in
+    between ramp evenly towards the next stated time, so the box keeps ticking instead
+    of freezing until the narration mentions time again. After the last stated time it holds."""
+    levels = [0.0] * count
+    known = sorted(stated)
+    previous_index, previous_value = 0, 0.0
+    for index in range(count):
+        if index in stated:
+            previous_index, previous_value = index, stated[index]
+            levels[index] = previous_value
+            continue
+        following = next((k for k in known if k > index), None)
+        if following is None:
+            levels[index] = previous_value
+        else:
+            span = following - previous_index
+            levels[index] = previous_value + (stated[following] - previous_value) * (index - previous_index) / span
+    return levels
+
+
 def _layout(count: int) -> list[float]:
     if count == 1:
         return [0.5]
@@ -310,7 +331,8 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     tracker = build_tracker(settings, title, beats, say) if title else None
     say(f"Stats box: {tracker['label'] + ' (' + tracker['unit'] + ')' if tracker else 'none'}")
     elapsed = 0.0
-    chapter_number = 0
+    stated: dict[int, float] = {}
+    announcements = announce.plan(beats, title)
     cast = build_cast(settings, beats, say)
     say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
     scenes: list[dict] = []
@@ -361,25 +383,22 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 extras = _pick(choice.get("extras"), EXTRAS, scenery.guess_extras(narration, setting, len(scenes)))
             if extras:
                 scene["extras"] = extras
-            if title and len(scenes) == min(1, len(beats) - 1):  # right after the intro
-                scene["title"] = title
-            heading = beat.get("chapter")
-            if isinstance(heading, str) and heading.strip() and len(scenes) > 0 and "title" not in scene:
-                chapter_number += 1
-                scene["chapter"] = {"number": chapter_number, "heading": heading.strip()}
-            elif isinstance(heading, str) and heading.strip():
-                chapter_number += 1  # chapter 1 opens the video, no card
+            spoken = announcements.get(len(scenes))
+            if spoken and spoken.kind == "title":
+                scene["title"] = spoken.heading
+            elif spoken:
+                scene["chapter"] = {"number": spoken.number, "heading": spoken.heading}
             if tracker and len(scenes) >= 1:
                 value = choice.get("elapsed")
-                reached = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) \
-                    and elapsed <= value < 1e6 else elapsed
-                scene["tracker"] = {**tracker, "from": elapsed, "to": reached}
-                elapsed = reached
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and elapsed <= value < 1e6:
+                    stated[len(scenes)] = float(value)  # never lets the clock run backwards
+                    elapsed = float(value)
             counter = _valid_counter(choice.get("counter"), str(beat.get("narration", "")))
             if counter:
                 scene["counter"] = counter
             scenes.append(scene)
-    if not any(sc.get("tracker", {}).get("to") for sc in scenes):  # the story never states elapsed time
-        for sc in scenes:
-            sc.pop("tracker", None)
+    if tracker and stated:
+        levels = _tracker_levels(len(scenes), stated)
+        for i in range(1, len(scenes)):
+            scenes[i]["tracker"] = {**tracker, "from": levels[i - 1], "to": levels[i]}
     return {"cast": [{**c, "name": n} for n, c in cast.items()], "scenes": scenes}

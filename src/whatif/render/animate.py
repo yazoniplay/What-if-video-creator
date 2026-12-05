@@ -76,7 +76,9 @@ class BeatAnimator:
         self.seed = seed
         self.scene = plan.scene
         self.extras = extras.make_extras(self.scene, seed)
-        self.title_length = min(hud.TITLE_LENGTH, max(1.0, plan.duration - 0.2))
+        spoken = plan.announce + 0.5 if plan.announce else None  # card stays up while it is read, plus a beat
+        self.title_length = min(spoken or hud.TITLE_LENGTH, max(1.0, plan.duration - 0.2))
+        self.chapter_length = min(spoken or hud.CHAPTER_LENGTH, max(1.0, plan.duration - 0.2))
         self.order = sorted(range(len(self.scene.characters)), key=lambda i: self.scene.characters[i].scale)
         self.entrances = {}
         for i, ch in enumerate(self.scene.characters):
@@ -145,12 +147,11 @@ class BeatAnimator:
         if self.scene.counter:
             front += counter_svg(self.scene.counter, t)
         if self.scene.tracker:
-            front += hud.tracker_svg(self.scene.tracker, t)
+            front += hud.tracker_svg(self.scene.tracker, t, self.plan.duration)
         if self.scene.title:
             front += hud.title_svg(self.scene.title, t, self.title_length)
         elif self.scene.chapter:
-            front += hud.chapter_svg(self.scene.chapter.number, self.scene.chapter.heading, t,
-                                     min(hud.CHAPTER_LENGTH, max(1.0, self.plan.duration - 0.2)))
+            front += hud.chapter_svg(self.scene.chapter.number, self.scene.chapter.heading, t, self.chapter_length)
         return _rsvg(cv.document(group(world, transform=camera) + front))
 
     def frame(self, t: float) -> bytes:

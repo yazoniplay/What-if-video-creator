@@ -5,6 +5,7 @@ import wave
 from pathlib import Path
 from typing import Any
 from cartesia import Cartesia
+from whatif import announce
 from whatif.config import Settings
 
 SAMPLE_RATE = 44100
@@ -34,6 +35,7 @@ def load_segments(script_path: Path, settings: Settings) -> list[dict[str, Any]]
     beats = data.get("beats") if isinstance(data, dict) else None
     if not isinstance(beats, list) or not beats:
         raise VoiceError("Script JSON must contain a non-empty beats array")
+    announcements = announce.plan(beats, data.get("title") if isinstance(data, dict) else None)
     segments: list[dict[str, Any]] = []
     for index, beat in enumerate(beats, start=1):
         if not isinstance(beat, dict):
@@ -41,6 +43,10 @@ def load_segments(script_path: Path, settings: Settings) -> list[dict[str, Any]]
         narration = beat.get("narration")
         if not isinstance(narration, str) or not narration.strip():
             raise VoiceError(f"Beat {index} has no narration")
+        spoken = announcements.get(index - 1)
+        if spoken:  # the narrator reads the title or chapter heading as its card appears
+            segments.append({"beat": index, "kind": "announcement", "speaker": "narrator",
+                             "voice_id": settings.cartesia_voice_id, "text": spoken.text})
         segments.append({"beat": index, "kind": "narration", "speaker": "narrator",
                          "voice_id": settings.cartesia_voice_id, "text": narration.strip()})
         dialogue = beat.get("dialogue", [])

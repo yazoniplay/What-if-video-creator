@@ -55,13 +55,17 @@ def _fmt(value: float) -> str:
     return f"{value:,.0f}" if value >= 10 or abs(value - round(value)) < 0.05 else f"{value:,.1f}"
 
 
-def tracker_value(tracker: TrackerSpec, t: float) -> float:
-    return tracker.start + (tracker.end - tracker.start) * ease_in_out((t - 0.3) / COUNT_SECONDS)
+def tracker_value(tracker: TrackerSpec, t: float, beat_length: float | None = None) -> float:
+    """Rolls from start to end across the whole beat (so it is always visibly ticking),
+    reaching the end a little before the beat does."""
+    span = max(COUNT_SECONDS, (beat_length or COUNT_SECONDS) - 0.6)
+    k = clamp((t - 0.3) / span)
+    return tracker.start + (tracker.end - tracker.start) * (k if beat_length else ease_in_out(k))
 
 
-def tracker_svg(tracker: TrackerSpec, t: float) -> str:
+def tracker_svg(tracker: TrackerSpec, t: float, beat_length: float | None = None) -> str:
     """Stats box, top-left: the headline number rolling up, plus the same time in a second unit."""
-    value = tracker_value(tracker, t)
+    value = tracker_value(tracker, t, beat_length)
     other = DERIVED.get(tracker.unit)
     x, y, w = 56, 56, 430
     rows = 2 if other else 1
