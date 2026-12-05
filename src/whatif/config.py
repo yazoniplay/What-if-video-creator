@@ -30,11 +30,19 @@ class Settings:
     cartesia_api_key: str
     llm_model: str
     cartesia_api_key_secondary: str = ""
+    cartesia_api_key_tertiary: str = ""
     tavily_api_key: str = ""
     cartesia_voice_id: str = DEFAULT_CARTESIA_VOICE_ID
     cartesia_model: str = DEFAULT_CARTESIA_MODEL
     girl_voice_ids: tuple[str, ...] = DEFAULT_GIRL_VOICE_IDS
     boy_voice_ids: tuple[str, ...] = DEFAULT_BOY_VOICE_IDS
+
+    @property
+    def cartesia_keys(self) -> tuple[tuple[str, str], ...]:
+        """Cartesia keys in the order they are tried: (name, key), skipping any that are not set."""
+        named = (("primary", self.cartesia_api_key), ("secondary", self.cartesia_api_key_secondary),
+                 ("tertiary", self.cartesia_api_key_tertiary))
+        return tuple((name, key) for name, key in named if key)
 
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
@@ -46,6 +54,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         groq_api_key=source["GROQ_API_KEY"].strip(),
         cartesia_api_key=source["CARTESIA_API_KEY"].strip(),
         cartesia_api_key_secondary=source.get("CARTESIA_API_KEY_SECONDARY", "").strip(),
+        cartesia_api_key_tertiary=source.get("CARTESIA_API_KEY_TERTIARY", "").strip(),
         llm_model=source.get("LLM_MODEL", "").strip() or DEFAULT_LLM_MODEL,
         tavily_api_key=source.get("TAVILY_API_KEY", "").strip(),
         cartesia_voice_id=source.get("CARTESIA_VOICE_ID", "").strip() or DEFAULT_CARTESIA_VOICE_ID,

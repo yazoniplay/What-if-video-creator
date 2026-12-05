@@ -67,13 +67,8 @@ def generate_voice(settings: Settings, script_path: Path, out_path: Path, log=No
     say = log or (lambda _message: None)
     word_count = sum(len(segment["text"].split()) for segment in segments)
     say(f"Generating {len(segments)} audio segments ({word_count} words) with narrator and character voices")
-    primary_client = Cartesia(api_key=settings.cartesia_api_key)
-    secondary_client = (
-        Cartesia(api_key=settings.cartesia_api_key_secondary)
-        if settings.cartesia_api_key_secondary else None
-    )
-    active_client = primary_client
-    using_secondary = False
+    clients = [(name, Cartesia(api_key=key)) for name, key in settings.cartesia_keys]
+    active = 0  # index of the key in use; a key that fails is dropped for the rest of the run
     audio_chunks: list[bytes] = []
     timestamp_segments: list[dict[str, Any]] = []
     elapsed_bytes = 0  # PCM bytes written so far; gives each segment's start offset
@@ -100,23 +95,22 @@ def generate_voice(settings: Settings, script_path: Path, out_path: Path, log=No
 
     for position, segment in enumerate(segments, start=1):
         say(f"Audio {position}/{len(segments)}: {segment['speaker']} (beat {segment['beat']})")
-        try:
-            chunks, timestamps = synthesize(active_client, segment)
-        except Exception as primary_error:
-            if using_secondary or secondary_client is None:
-                raise VoiceError(
-                    f"Cartesia failed on beat {segment['beat']} ({segment['speaker']}): {primary_error}"
-                ) from primary_error
-            say(f"Primary Cartesia key failed on beat {segment['beat']}; switching to secondary key")
-            active_client = secondary_client
-            using_secondary = True
+        errors: list[str] = []
+        while True:
+            name, client = clients[active]
             try:
-                chunks, timestamps = synthesize(active_client, segment)
-            except Exception as secondary_error:
-                raise VoiceError(
-                    f"Both Cartesia keys failed on beat {segment['beat']} ({segment['speaker']}). "
-                    f"Primary error: {primary_error}. Secondary error: {secondary_error}"
-                ) from secondary_error
+                chunks, timestamps = synthesize(client, segment)
+                break
+            except Exception as error:
+                errors.append(f"{name}: {error}")
+                if active + 1 >= len(clients):
+                    detail = "; ".join(errors)
+                    raise VoiceError(
+                        f"Cartesia failed on beat {segment['beat']} ({segment['speaker']}) "
+                        f"with {'the only key' if len(clients) == 1 else 'all ' + str(len(clients)) + ' keys'}. {detail}"
+                    ) from error
+                active += 1
+                say(f"Cartesia {name} key failed on beat {segment['beat']}; switching to {clients[active][0]} key")
         audio_chunks.extend(chunks)
         size = sum(len(chunk) for chunk in chunks)
         # Word timestamps are relative to the start of their own segment.

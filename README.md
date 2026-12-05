@@ -18,6 +18,7 @@ API keys are read from environment variables. In CI they come from GitHub Action
 | `GROQ_API_KEY` | script generation (Groq) |
 | `CARTESIA_API_KEY` | primary narration key (Cartesia TTS) |
 | `CARTESIA_API_KEY_SECONDARY` | optional fallback key; used after the primary key fails during synthesis |
+| `CARTESIA_API_KEY_TERTIARY` | optional second fallback; used after both the primary and secondary keys have failed |
 | `TAVILY_API_KEY` | required chapter research (Tavily Search) |
 | `LLM_MODEL` | optional Groq model ID |
 | `CARTESIA_VOICE_ID` | optional voice override; project default is configured |

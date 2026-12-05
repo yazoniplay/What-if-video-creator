@@ -1,4 +1,5 @@
 import dataclasses
+import importlib
 import json
 import sys
 import types
@@ -26,7 +27,7 @@ def _fake_cartesia(monkeypatch, sizes):
 
 def test_segments_carry_start_and_duration(tmp_path, monkeypatch):
     _fake_cartesia(monkeypatch, [88200, 44100, 176400])  # 1.0 s, 0.5 s, 2.0 s
-    from whatif import voice
+    voice = importlib.import_module("whatif.voice")  # fresh import, so it binds this test's fake Cartesia
 
     script = tmp_path / "script.json"
     script.write_text(json.dumps({"beats": [

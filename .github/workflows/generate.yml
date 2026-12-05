@@ -55,6 +55,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
           CARTESIA_API_KEY_SECONDARY: ${{ secrets.CARTESIA_API_KEY_SECONDARY }}
+          CARTESIA_API_KEY_TERTIARY: ${{ secrets.CARTESIA_API_KEY_TERTIARY }}
       - name: Install rendering dependencies
         run: |
           sudo apt-get update
