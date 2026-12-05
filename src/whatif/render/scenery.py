@@ -120,6 +120,20 @@ def guess_holding(text: str) -> str | None:
     return None
 
 
+EXPRESSION_RULES = (
+    ("tired", ("tired", "exhausted", "exhaustion", "sleepless", "yawn", "fatigue", "drowsy", "sleep-deprived", "sleep deprived", "burnout")),
+    ("sad", ("sad", "grief", "crying", "lonely", "mourn", "heartbreak", "devastated")),
+)
+
+
+def guess_expression(text: str) -> str | None:
+    lowered = text.lower()
+    for name, words in EXPRESSION_RULES:
+        if _has(lowered, words):
+            return name
+    return None
+
+
 def guess_pose(text: str) -> str | None:
     lowered = text.lower()
     for pose, words in POSE_RULES:

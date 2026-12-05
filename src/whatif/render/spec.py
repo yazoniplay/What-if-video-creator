@@ -14,7 +14,7 @@ from whatif.render.svg import BLACK, is_hex
 STATIC_POSES = ("stand", "wave", "hands_on_head", "arms_out", "hold", "point")
 ACTIONS = ("clap", "jump", "cheer", "dance", "shrug", "think", "raise_hand", "laugh", "cry", "write")
 POSES = STATIC_POSES + ACTIONS
-EXPRESSIONS = ("neutral", "happy", "surprised", "worried")
+EXPRESSIONS = ("neutral", "happy", "surprised", "worried", "tired", "sad")
 HAIR = ("none", "short", "bun", "long", "cap")
 HOLDING = (None, "baby", "clipboard", "book", "mug", "phone")
 SETTINGS = (

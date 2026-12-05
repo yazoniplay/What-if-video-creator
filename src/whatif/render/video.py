@@ -57,6 +57,9 @@ def _time_of_day(description: str, beat_index: int) -> str:
 
 def _expression(text: str) -> str:
     value = text.lower()
+    guessed = scenery.guess_expression(value)
+    if guessed:
+        return guessed
     if any(word in value for word in ("worried", "fear", "risk", "uncertain", "danger", "anxious")):
         return "worried"
     if any(word in value for word in ("surprise", "shocked", "suddenly", "unexpected")):

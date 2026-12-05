@@ -334,7 +334,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                     "x": round(x, 3),
                     "facing": ("right" if len(scenes) % 2 == 0 else "left") if len(names) == 1 else ("right" if x < 0.5 else "left"),
                     "pose": _pick(pick.get("pose"), POSES, scenery.guess_pose(narration) or "stand"),
-                    "expression": _pick(pick.get("expression"), EXPRESSIONS, "neutral"),
+                    "expression": _pick(pick.get("expression"), EXPRESSIONS, scenery.guess_expression(narration) or "neutral"),
                     "holding": _pick(pick.get("holding"), HOLDING, scenery.guess_holding(narration) if name == names[0] else None),
                     "label": name if name not in previous else None,
                 })

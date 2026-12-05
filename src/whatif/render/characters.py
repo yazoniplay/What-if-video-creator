@@ -149,9 +149,30 @@ def _face(hr: float, cy: float, skin: str, expression: str, glasses: bool,
         parts.append(brow(x1 - 0.2 * hr, ey - 0.2 * hr, x1 + 0.2 * hr, ey - 0.34 * hr))
         parts.append(brow(x2 - 0.2 * hr, ey - 0.34 * hr, x2 + 0.2 * hr, ey - 0.2 * hr))
         resting = curve(-0.1)
+    elif expression == "tired":
+        parts += [eye(x1, 0.2 * hr, 0.1 * hr), eye(x2, 0.2 * hr, 0.1 * hr)]
+        if not blink:
+            for x in (x1, x2):  # heavy upper lids cover the top of each eye, with bags beneath
+                parts.append(path(f"M{x - 0.24 * hr:.1f},{ey - 0.26 * hr:.1f} L{x + 0.24 * hr:.1f},{ey - 0.26 * hr:.1f} "
+                                  f"L{x + 0.24 * hr:.1f},{ey + 0.0 * hr:.1f} L{x - 0.24 * hr:.1f},{ey + 0.0 * hr:.1f} Z", BLACK))
+                parts.append(line(x - 0.22 * hr, ey, x + 0.22 * hr, ey, white, 0.06 * hr))
+        for x in (x1, x2):
+            parts.append(path(f"M{x - 0.18 * hr:.1f},{ey + 0.3 * hr:.1f} Q{x:.1f},{ey + 0.4 * hr:.1f} {x + 0.18 * hr:.1f},{ey + 0.3 * hr:.1f}",
+                              "none", stroke="#7d7a96", stroke_width=0.04 * hr, stroke_linecap="round"))
+        resting = line(mouth_x - 0.13 * hr, my + 0.02 * hr, mouth_x + 0.13 * hr, my + 0.05 * hr, soft, 0.07 * hr)
+    elif expression == "sad":
+        parts += [eye(x1, 0.2 * hr, 0.1 * hr), eye(x2, 0.2 * hr, 0.1 * hr)]
+        brow = lambda xa, ya, xb, yb: line(xa, ya, xb, yb, white, 0.06 * hr)  # noqa: E731
+        parts.append(brow(x1 - 0.2 * hr, ey - 0.16 * hr, x1 + 0.2 * hr, ey - 0.38 * hr))
+        parts.append(brow(x2 - 0.2 * hr, ey - 0.38 * hr, x2 + 0.2 * hr, ey - 0.16 * hr))
+        resting = curve(-0.2, 0.16)
     else:  # neutral
         parts += [eye(x1, 0.2 * hr, 0.1 * hr), eye(x2, 0.2 * hr, 0.1 * hr)]
         resting = line(mouth_x - 0.15 * hr, my, mouth_x + 0.15 * hr, my, soft, 0.07 * hr)
+    if expression in ("happy", "sad"):
+        blush = "#ff8fa3" if expression == "happy" else "#8fb4ff"
+        parts.append(ellipse(x1 - 0.04 * hr, ey + 0.42 * hr, 0.17 * hr, 0.09 * hr, blush, opacity=0.5))
+        parts.append(ellipse(x2 + 0.1 * hr, ey + 0.42 * hr, 0.17 * hr, 0.09 * hr, blush, opacity=0.5))
     if mouth > 0.12:  # speaking: an open mouth that widens and narrows with the voice
         parts.append(ellipse(mouth_x, my + 0.06 * hr, (0.1 + 0.07 * mouth) * hr,
                              (0.04 + 0.17 * mouth) * hr, soft))

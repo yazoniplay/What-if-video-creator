@@ -21,7 +21,7 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-from whatif.render import anim, extras, hud
+from whatif.render import anim, bubbles, extras, hud
 from whatif.render import shots as shotlib
 from whatif.render.backgrounds import FLOOR, draw_ambient, draw_background, draw_dust
 from whatif.render.characters import draw_character
@@ -131,6 +131,9 @@ class BeatAnimator:
                 world += draw_prop("chair", ch.x * WIDTH + state.dx, ground, ch.scale * 1.6, t)
             drawn = draw_character(cv, ch, WIDTH, HEIGHT, ground, anim=state)
             world += drawn.body
+            wanted = bubbles.bubble_for(ch.pose, state.expression or ch.expression)
+            if wanted and not self.plan.speaking(ch.name, t):
+                world += bubbles.bubble_svg(*wanted, drawn.head_x, drawn.head_y, drawn.head_r, t, ch.facing == "right")
         for prop in self.scene.props:
             if prop.layer == "front":
                 world += draw_prop(prop.name, prop.x * WIDTH, ground, prop.scale, t)
