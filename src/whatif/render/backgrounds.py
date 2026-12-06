@@ -647,3 +647,125 @@ BACKGROUNDS.update({"laboratory": laboratory, "library": library, "store": store
                     "station": station, "rooftop": rooftop, "arctic": arctic})
 OUTDOOR = OUTDOOR + ("station", "rooftop", "arctic")
 WINDOWS["laboratory"] = (0.08, 0.12, 0.2, 0.16)
+
+
+def _polyo(pts: list[str], fill: str, opacity: float = 1.0) -> str:
+    return el("polygon", points=" ".join(pts), fill=fill, opacity=opacity)
+
+
+_PALETTES.update({
+    "bathroom": dict(wall="#7ea6b0", floor="#d0d6da", trim="#6a909a"),
+    "garage": dict(wall="#6a6f76", floor="#3a3c40", trim="#585d64"),
+    "museum": dict(wall="#a39078", floor="#5b4b3c", trim="#85735c"),
+    "airport": dict(wall="#8fa3b5", floor="#4b5058", trim="#76889a"),
+})
+
+
+def bathroom(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["bathroom"], tod)
+    for gx in range(0, int(w), 90):  # wall tiles
+        body += rect(gx, 0, 2, fy, tint("#5d8a95", tod), opacity=0.5)
+    for gy in range(0, int(fy), 90):
+        body += rect(0, gy, w, 2, tint("#5d8a95", tod), opacity=0.5)
+    body += rect(w * 0.12, h * 0.12, w * 0.14, h * 0.26, tint("#dfe9ee", tod), rx=10, stroke="#8aa0a8", stroke_width=6)  # mirror
+    body += rect(w * 0.05, fy - h * 0.2, w * 0.28, h * 0.04, tint("#f2f5f7", tod), rx=8) + rect(w * 0.1, fy - h * 0.16, w * 0.04, h * 0.16, tint("#e4e9ec", tod))  # sink
+    body += rect(w * 0.64, fy - h * 0.22, w * 0.3, h * 0.2, tint("#f2f5f7", tod), rx=40) + rect(w * 0.66, fy - h * 0.26, w * 0.26, h * 0.05, tint("#e4e9ec", tod), rx=10)  # tub
+    body += rect(w * 0.72, h * 0.08, w * 0.012, fy - h * 0.34, tint("#9aa7ae", tod)) + ellipse(w * 0.726, h * 0.08, w * 0.03, h * 0.012, tint("#9aa7ae", tod))
+    return body
+
+
+def garage(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["garage"], tod)
+    for i in range(7):  # roller door panels
+        body += rect(w * 0.3, h * (0.08 + i * 0.07), w * 0.4, h * 0.062, tint("#9aa1aa", tod), rx=3)
+    body += rect(w * 0.03, h * 0.14, w * 0.2, h * 0.28, tint("#8a6a48", tod), stroke="#5e4630", stroke_width=5)  # tool board
+    for i in range(6):
+        body += rect(w * (0.045 + i * 0.03), h * 0.18, 10, h * 0.14, tint(rng.choice(("#c0463f", "#d9b44a", "#8a8f98")), tod), rx=3)
+    body += rect(w * 0.76, fy - h * 0.2, w * 0.2, h * 0.2, tint("#4a4f57", tod), rx=4) + rect(w * 0.78, fy - h * 0.16, w * 0.16, h * 0.02, tint("#2b2f36", tod))
+    body += rect(0, fy, w, h * 0.012, tint("#d9b44a", tod), opacity=0.6)
+    return body
+
+
+def stadium(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng, 0.45)
+    cols = ("#c0463f", "#4a7ac0", "#e0b04a", "#f4efe6", "#5f9a6a")
+    for row in range(4):  # stands full of fans
+        y = h * (0.28 + row * 0.07)
+        body += rect(0, y, w, h * 0.07, tint("#4a4f5a" if row % 2 else "#3f444e", tod))
+        x = 4.0
+        while x < w:
+            body += circle(x, y + h * 0.028, 9, tint(rng.choice(cols), tod)) + rect(x - 8, y + h * 0.038, 16, 14, tint(rng.choice(cols), tod), rx=4)
+            x += rng.uniform(22, 34)
+    body += rect(0, h * 0.56, w, fy - h * 0.56, tint("#3f8a4a", tod))
+    for i in range(10):
+        body += rect(i * w / 10, h * 0.56, w / 20, fy - h * 0.56, tint("#47965a", tod), opacity=0.6)
+    body += rect(0, fy, w, h - fy, cv.linear([(0, tint("#3f8a4a", tod)), (1, darken(tint("#3f8a4a", tod), 0.25))]))
+    body += rect(w * 0.1, fy + h * 0.06, w * 0.8, 6, "#f4efe6", opacity=0.8)
+    for lx in (0.08, 0.92):  # floodlight masts
+        body += rect(w * lx - 6, h * 0.1, 12, h * 0.46, tint("#2b2f36", tod)) + rect(w * lx - 40, h * 0.06, 80, h * 0.06, "#fff7c8", rx=6, opacity=0.9)
+    return body
+
+
+def airport(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["airport"], tod)
+    body += rect(w * 0.04, h * 0.1, w * 0.92, h * 0.4, tint("#9fc0d8" if tod == "day" else "#25375e", tod), stroke="#d9dde2", stroke_width=8)
+    for gx in range(1, 6):
+        body += rect(w * (0.04 + gx * 0.1533), h * 0.1, 6, h * 0.4, "#d9dde2")
+    body += el_poly([f"{w * 0.3:.0f},{h * 0.44:.0f}", f"{w * 0.56:.0f},{h * 0.36:.0f}", f"{w * 0.6:.0f},{h * 0.39:.0f}", f"{w * 0.34:.0f},{h * 0.46:.0f}"], tint("#eceff4", tod))  # plane outside
+    body += rect(w * 0.38, h * 0.025, w * 0.24, h * 0.05, tint("#1f2a3a", tod), rx=6)  # departures board
+    for i in range(3):
+        body += rect(w * 0.4, h * (0.035 + i * 0.013), w * (0.12 + 0.03 * (i % 2)), 5, "#f3c11e")
+    body += rect(w * 0.7, fy - h * 0.06, w * 0.25, h * 0.06, tint("#3a4048", tod), rx=6)  # bench row
+    return body
+
+
+def museum(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["museum"], tod)
+    for i, (x, fw, fh, col) in enumerate(((0.06, 0.16, 0.26, "#3f5f7a"), (0.3, 0.12, 0.2, "#9a5a3a"), (0.62, 0.18, 0.28, "#4a6f4a"), (0.85, 0.1, 0.22, "#7a4a6a"))):
+        body += rect(w * x, h * 0.12, w * fw, h * fh, tint("#c9a64a", tod), rx=3) + rect(w * x + 10, h * 0.12 + 10, w * fw - 20, h * fh - 20, tint(col, tod))
+    body += rect(w * 0.47, fy - h * 0.2, w * 0.06, h * 0.2, tint("#d9d4c8", tod)) + rect(w * 0.45, fy - h * 0.22, w * 0.1, h * 0.03, tint("#c4beb0", tod), rx=3)  # pedestal
+    body += ellipse(w * 0.5, fy - h * 0.3, w * 0.04, h * 0.07, tint("#cfc9bb", tod))
+    body += rect(0, fy + h * 0.1, w, 4, tint("#3d3228", tod), opacity=0.5)
+    return body
+
+
+def farm(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _sky(cv, w, h, tod, rng, 0.7)
+    body += path(f"M0,{h * 0.62:.0f} Q{w * 0.25:.0f},{h * 0.5:.0f} {w * 0.5:.0f},{h * 0.62:.0f} T{w:.0f},{h * 0.6:.0f} L{w},{fy} L0,{fy} Z", tint("#6fa05a", tod))
+    bx = w * 0.7  # barn
+    body += rect(bx, fy - h * 0.3, w * 0.2, h * 0.3, tint("#b0463f", tod)) + el_poly([f"{bx - 14:.0f},{fy - h * 0.3:.0f}", f"{bx + w * 0.1:.0f},{fy - h * 0.42:.0f}", f"{bx + w * 0.2 + 14:.0f},{fy - h * 0.3:.0f}"], tint("#7a2f2b", tod))
+    body += rect(bx + w * 0.06, fy - h * 0.16, w * 0.08, h * 0.16, tint("#f4efe6", tod), stroke="#7a2f2b", stroke_width=4)
+    body += rect(0, fy, w, h - fy, cv.linear([(0, tint("#8aa848", tod)), (1, darken(tint("#8aa848", tod), 0.3))]))
+    for i in range(6):  # crop rows
+        body += _polyo([f"{w * 0.1 + i * w * 0.03:.0f},{fy:.0f}", f"{w * 0.12 + i * w * 0.03:.0f},{fy:.0f}", f"{w * (0.3 + i * 0.12):.0f},{h:.0f}", f"{w * (0.27 + i * 0.12):.0f},{h:.0f}"], tint("#6a8a38", tod), opacity=0.6)
+    for fx in range(0, int(w * 0.5), 60):
+        body += rect(fx, fy - h * 0.06, 8, h * 0.06, tint("#8a6a48", tod))
+    body += rect(0, fy - h * 0.045, w * 0.5, 6, tint("#8a6a48", tod))
+    return body
+
+
+def underwater(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    top, bot = {"day": ("#3a8fc0", "#0f4a78"), "dusk": ("#2a6a9a", "#0b3558"), "night": ("#0b2a4a", "#04101f")}[tod]
+    body = rect(0, 0, w, h, cv.linear([(0, top), (1, bot)]))
+    for i in range(6):  # light shafts
+        x = w * (0.05 + i * 0.18)
+        body += _polyo([f"{x:.0f},0", f"{x + w * 0.06:.0f},0", f"{x + w * 0.02:.0f},{fy:.0f}", f"{x - w * 0.12:.0f},{fy:.0f}"], "#bfe8ff", opacity=0.07)
+    body += rect(0, fy, w, h - fy, cv.linear([(0, tint("#c8b27a", tod)), (1, darken(tint("#c8b27a", tod), 0.35))]))
+    for i in range(9):  # seaweed and coral
+        x = w * (0.04 + i * 0.115)
+        hgt = rng.uniform(0.1, 0.26) * h
+        body += path(f"M{x:.0f},{fy:.0f} q-22,{-hgt * 0.5:.0f} 0,{-hgt * 0.7:.0f} q22,{-hgt * 0.3:.0f} 0,{-hgt:.0f}", "none", stroke=tint(rng.choice(("#3f9a5a", "#d9604a", "#9a5ad9")), tod), stroke_width=14, stroke_linecap="round")
+    return body
+
+
+BACKGROUNDS.update({"bathroom": bathroom, "garage": garage, "stadium": stadium, "airport": airport,
+                    "museum": museum, "farm": farm, "underwater": underwater})
+OUTDOOR = OUTDOOR + ("stadium", "farm", "underwater")
+WINDOWS["bathroom"] = (0.40, 0.14, 0.14, 0.22)

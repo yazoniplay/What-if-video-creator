@@ -16,6 +16,13 @@ SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("playground", ("playground", "recess", "swing", "seesaw")),
     ("restaurant", ("restaurant", "cafe", "café", "diner", "waiter", "lunch", "menu")),
     ("beach", ("beach", "ocean", "seaside", "shore", "swimming", "tide")),
+    ("bathroom", ("bathroom", "shower", "toilet", "bathtub", "washroom", "brushing")),
+    ("garage", ("garage", "mechanic", "workshop", "toolbox")),
+    ("stadium", ("stadium", "arena", "olympic", "olympics", "sports match", "football match", "world cup")),
+    ("airport", ("airport", "flight", "airplane", "boarding", "terminal", "pilot", "luggage")),
+    ("museum", ("museum", "gallery", "exhibit", "exhibition", "statue")),
+    ("farm", ("farm", "barn", "crops", "harvest", "tractor", "livestock", "cow", "cows")),
+    ("underwater", ("underwater", "submarine", "scuba", "coral", "deep sea", "seabed", "ocean floor")),
     ("laboratory", ("laboratory", "lab", "scientist", "scientists", "experiment", "microscope", "petri", "researchers")),
     ("library", ("library", "librarian", "reading room", "study hall")),
     ("store", ("store", "supermarket", "grocery", "shop", "shopping", "mall", "checkout")),
@@ -28,9 +35,9 @@ SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("park", ("park", "picnic", "bench", "jogging")),
     ("home", ("home", "living room", "apartment", "house", "dinner", "family", "birthday")),
     ("desert", ("desert", "dune", "canyon", "sahara")),
-    ("forest", ("forest", "jungle", "woods", "farm", "field", "mountain", "lake", "camping", "campfire")),
+    ("forest", ("forest", "jungle", "woods", "field", "mountain", "lake", "camping", "campfire")),
     ("space", ("space", "orbit", "moon", "mars", "station", "planet", "rocket")),
-    ("street", ("street", "city", "road", "highway", "airport", "market", "square", "stadium", "bridge", "sidewalk")),
+    ("street", ("street", "city", "road", "highway", "market", "square", "bridge", "sidewalk")),
 )
 
 # (prop, keywords). Earlier entries get the better floor slots.
@@ -92,6 +99,8 @@ SETTING_PROPS: dict[str, tuple[str, ...]] = {
     "park": ("bench", "tree"), "beach": ("umbrella",), "restaurant": ("plant", "lamp"),
     "laboratory": ("computer", "lightbulb"), "library": ("bookshelf", "lamp"), "store": ("plant",), "gym": ("trophy", "ball"),
     "station": ("bench", "wall_clock"), "rooftop": ("flag",), "arctic": ("tent", "campfire"),
+    "bathroom": ("plant",), "garage": ("car",), "stadium": ("flag", "ball"), "airport": ("wall_clock", "bench"),
+    "museum": ("plant", "bench"), "farm": ("tree", "fence"), "underwater": (),
     "office": ("computer", "plant"), "forest": ("campfire",), "hospital": (),
 }
 SLOTS = (0.12, 0.88, 0.30, 0.70, 0.5, 0.2, 0.8, 0.4)  # x fractions along the floor, outermost first
@@ -216,7 +225,8 @@ def guess_pose(text: str) -> str | None:
     return None
 
 
-INDOOR = ("home", "kitchen", "bedroom", "classroom", "office", "restaurant", "hospital", "laboratory", "library", "store", "gym")
+INDOOR = ("home", "kitchen", "bedroom", "classroom", "office", "restaurant", "hospital", "laboratory", "library", "store", "gym",
+          "bathroom", "garage", "museum", "airport")
 # Where each prop makes sense. A prop not listed here fits anywhere.
 PROP_SETTINGS: dict[str, tuple[str, ...]] = {
     "bed": ("bedroom", "hospital", "home"), "crib": ("home", "bedroom", "hospital"),
@@ -224,7 +234,7 @@ PROP_SETTINGS: dict[str, tuple[str, ...]] = {
     "stove": ("kitchen", "home", "restaurant"), "tv": ("home", "bedroom", "restaurant"),
     "bookshelf": ("classroom", "office", "home", "bedroom", "library"), "lockers": ("classroom",),
     "computer": ("office", "classroom", "home", "bedroom", "laboratory", "library"), "podium": ("office", "classroom"),
-    "car": ("street", "park"), "traffic_light": ("street",), "house": ("street", "park", "playground"),
+    "car": ("street", "park", "garage"), "fence": ("farm", "park", "street", "playground"), "traffic_light": ("street",), "house": ("street", "park", "playground"),
     "swing": ("playground", "park"), "slide": ("playground", "park"),
     "bench": ("park", "street", "playground", "station"), "tree": ("park", "forest", "playground", "street", "beach"),
     "campfire": ("forest", "beach", "desert", "arctic"), "tent": ("forest", "beach", "desert", "arctic"),
@@ -277,7 +287,8 @@ def guess_props(text: str, setting: str, index: int = 0, clear_of: list[float] |
 # Background people most scenes would have, unless the moment is intimate.
 DEFAULT_EXTRAS = {"classroom": "students", "office": "coworkers", "street": "passersby", "park": "passersby",
                   "beach": "passersby", "playground": "crowd", "hospital": "passersby", "restaurant": "passersby",
-                  "laboratory": "coworkers", "library": "students", "store": "passersby", "gym": "passersby", "station": "passersby"}
+                  "laboratory": "coworkers", "library": "students", "store": "passersby", "gym": "passersby", "station": "passersby",
+                  "stadium": "crowd", "airport": "passersby", "museum": "passersby"}
 
 # Other places that suit a story currently set in a given one, to break up long runs in one room.
 VARIETY = {
@@ -290,7 +301,18 @@ VARIETY = {
     "gym": ("park", "street", "home"), "station": ("street", "rooftop", "office"),
     "rooftop": ("street", "station", "park"), "beach": ("park", "street", "restaurant"),
     "restaurant": ("street", "home", "kitchen"), "playground": ("park", "street", "classroom"),
+    "bathroom": ("bedroom", "home", "kitchen"), "garage": ("home", "street", "store"),
+    "stadium": ("street", "gym", "park"), "airport": ("station", "street", "store"),
+    "museum": ("library", "street", "classroom"), "farm": ("forest", "park", "home"), "underwater": ("beach", "laboratory"),
 }
+
+OFFICE_WORDS = ("office", "boss", "meeting", "desk", "coworker", "coworkers", "colleague", "colleagues", "work", "job",
+                "company", "manager", "email", "emails", "paperwork", "salary", "employee", "employees", "career")
+
+
+def office_fits(text: str) -> bool:
+    """True when the narration is actually about an office or work."""
+    return _has(text.lower(), OFFICE_WORDS)
 
 
 def vary(setting: str, index: int) -> str:

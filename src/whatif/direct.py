@@ -24,6 +24,7 @@ from whatif.script import ScriptError, _ask, _extract_json
 
 BATCH_SIZE = 10
 OVERLAY_GAP = 3       # at least this many beats between two overlays
+MAX_SHARE = 0.25      # no single place for more than this share of the beats
 MAX_RUN = 3          # beats in a row allowed in the same place
 SPEAKERS = ("girl_1", "girl_2", "girl_3", "boy_1", "boy_2")
 CAPTION_WORDS = 9
@@ -77,7 +78,8 @@ Rules:
   laugh, cry or write when the beat describes it, not only stand, wave or point.
 - Pick the setting that best matches the beat's location. There are many
   places, so use the specific one (laboratory, library, store, gym, station,
-  rooftop, arctic, kitchen, bedroom, park and so on). "office" is only for an
+  rooftop, arctic, bathroom, garage, stadium, airport, museum, farm, underwater,
+  kitchen, bedroom, park and so on). "office" is only for an
   actual office; if the place is not covered, choose the closest by mood.
 - Do not stay in one place for more than three beats in a row: move to another
   fitting place when the story allows it.
@@ -371,6 +373,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
     scenes: list[dict] = []
     last_overlay = -OVERLAY_GAP
+    counts: dict[str, int] = {}
     previous: set[str] = set()
     previous_setting = ""
     run = 0
@@ -399,6 +402,14 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 })
             setting = _pick(choice.get("setting"), SETTINGS,
                             scenery.guess_setting(str(beat.get("setting", ""))) or scenery.guess_setting(narration) or "street")
+            if setting == "office" and not scenery.office_fits(narration + " " + str(beat.get("setting", ""))):
+                setting = scenery.guess_setting(narration) or scenery.vary("office", len(scenes))  # office is not a default
+                if setting == "office":
+                    setting = scenery.vary("office", len(scenes))
+            used = counts.get(setting, 0)
+            if len(beats) >= 8 and used >= max(3, len(beats) * MAX_SHARE):  # one place must not take over the video
+                setting = scenery.vary(setting, len(scenes))
+            counts[setting] = counts.get(setting, 0) + 1
             run = run + 1 if setting == previous_setting else 1
             if run > MAX_RUN:  # long stretch in one place: move to where the narration points, else a related place
                 alt = scenery.guess_setting(narration)
