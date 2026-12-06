@@ -15,7 +15,7 @@ SNAP_WINDOW = 0.8      # how far a cut may move to land on a new caption
 FIRST_SHOT_MIN = 2.0   # long enough for new arrivals to finish walking in
 
 WIDE, MEDIUM, CLOSEUP, FEET = "wide", "medium", "closeup", "feet"
-_ROTATION = (MEDIUM, CLOSEUP, WIDE, MEDIUM, FEET, CLOSEUP, WIDE)
+_ROTATION = (MEDIUM, WIDE, MEDIUM, FEET, WIDE, MEDIUM, CLOSEUP, WIDE)
 
 
 @dataclass(frozen=True)
@@ -52,8 +52,8 @@ def plan_shots(duration: float, caption_starts: list[float], talks: list[tuple[i
         else:
             speaker = _speaker(talks, start, end)
             if speaker is not None:
-                # Someone is talking: cover them, alternating medium and close-up.
-                framing = MEDIUM if shots[-1].framing == CLOSEUP and shots[-1].target == speaker else CLOSEUP
+                # Someone is talking: cover them, mostly medium so the scene stays visible, with an occasional close-up.
+                framing = CLOSEUP if shots[-1].framing == MEDIUM and shots[-1].target == speaker else MEDIUM
                 target = speaker
             else:
                 framing = _ROTATION[rotation % len(_ROTATION)]

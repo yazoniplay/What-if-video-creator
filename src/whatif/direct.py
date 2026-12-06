@@ -469,5 +469,6 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     if tracker and stated:
         levels = _tracker_levels(len(scenes), stated)
         for i in range(1, len(scenes)):
-            scenes[i]["tracker"] = {**tracker, "from": levels[i - 1], "to": levels[i]}
+            if levels[i] != levels[i - 1]:  # a box stuck on the same number tells the viewer nothing
+                scenes[i]["tracker"] = {**tracker, "from": levels[i - 1], "to": levels[i]}
     return {"cast": [{**c, "name": n} for n, c in cast.items()], "scenes": scenes}

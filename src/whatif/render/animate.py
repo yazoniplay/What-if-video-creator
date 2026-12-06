@@ -139,7 +139,7 @@ class BeatAnimator:
             if talk and talk.text:
                 said.append((talk.text, (drawn.head_x, drawn.head_y, drawn.head_r), t - talk.start))
             wanted = bubbles.bubble_for(ch.pose, state.expression or ch.expression)
-            if wanted and not talk:
+            if wanted and not talk and shotlib.shot_at(self.plan.shots, t).framing != shotlib.CLOSEUP:
                 world += bubbles.bubble_svg(*wanted, drawn.head_x, drawn.head_y, drawn.head_r, t, ch.facing == "right")
         for prop in self.scene.props:
             if prop.layer == "front":

@@ -67,6 +67,8 @@ def tracker_svg(tracker: TrackerSpec, t: float, beat_length: float | None = None
     """Stats box, top-left: the headline number rolling up, plus the same time in a second unit."""
     value = tracker_value(tracker, t, beat_length)
     other = DERIVED.get(tracker.unit)
+    if other and value * other[1] < 1:  # "0.8 days" next to "18 hours" adds nothing
+        other = None
     x, y, w = 56, 56, 430
     rows = 2 if other else 1
     h = 84 + rows * 86
@@ -79,6 +81,8 @@ def tracker_svg(tracker: TrackerSpec, t: float, beat_length: float | None = None
     out = box + label + number + unit
     if other:
         name, factor = other
+        if round(value * factor, 1) == 1 and name.endswith("s"):
+            name = name[:-1]  # "1 day", not "1 days"
         out += rect(x + 28, y + 140, w - 56, 2, "#2f4a4e")
         out += el("text", _fmt(value * factor), x=x + 28, y=y + 206, font_size=52, font_family=FONT, font_weight="700", fill="#dfeaea")
         out += el("text", name, x=x + 28 + 31 * len(_fmt(value * factor)) + 14, y=y + 206, font_size=26,
