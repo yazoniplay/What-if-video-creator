@@ -342,6 +342,8 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     elapsed = 0.0
     stated: dict[int, float] = {}
     announcements = announce.plan(beats, title)
+    game = scenery.is_game_video(title, [str(b.get("narration", "")) for b in beats if isinstance(b, dict)])
+    say(f"Hotbar: {'on (video game topic)' if game else 'off'}")
     cast = build_cast(settings, beats, say)
     say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
     scenes: list[dict] = []
@@ -392,8 +394,10 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
             weather = _pick(choice.get("weather"), WEATHER, scenery.guess_weather(narration))
             if weather:
                 scene["weather"] = weather
-            hotbar = HotbarSpec.from_dict(choice.get("hotbar")) if choice.get("hotbar") else None
-            if hotbar:
+            hotbar = HotbarSpec.from_dict(choice.get("hotbar")) if game and choice.get("hotbar") else None
+            if not game:
+                pass  # never show a hotbar outside video-game videos
+            elif hotbar:
                 scene["hotbar"] = {"items": list(hotbar.items), "selected": hotbar.selected, "label": hotbar.label}
             elif "hotbar" not in choice:
                 guessed = scenery.guess_hotbar(narration)

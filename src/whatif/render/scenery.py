@@ -162,8 +162,18 @@ GAME_WORDS = ("hotbar", "inventory", "creative mode", "survival mode", "crafting
 GAME_HOTBAR = ("pickaxe", "sword", "axe", "shovel", "grass", "stone", "wood", "torch", "apple")
 
 
+GAME_VIDEO_WORDS = ("minecraft", "hotbar", "creative mode", "survival mode", "video game", "videogame", "respawn")
+
+
+def is_game_video(title: str, narrations: list[str]) -> bool:
+    """True only for videos about a video game: a game word in the title, or in at least two beats."""
+    if _has(title.lower(), GAME_VIDEO_WORDS):
+        return True
+    return sum(_has(n.lower(), GAME_VIDEO_WORDS) for n in narrations) >= 2
+
+
 def guess_hotbar(text: str) -> dict | None:
-    """A default item bar when the narration is plainly about a game's inventory or building blocks."""
+    """A default item bar when a game video's narration is about its inventory or building blocks."""
     if not _has(text.lower(), GAME_WORDS):
         return None
     return {"items": list(GAME_HOTBAR), "selected": 0}

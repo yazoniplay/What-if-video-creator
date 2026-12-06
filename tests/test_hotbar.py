@@ -30,9 +30,19 @@ def test_director_shows_a_hotbar_for_game_narration(monkeypatch):
     base = {f.name: (f.default if f.default is not dataclasses.MISSING else None) for f in dataclasses.fields(Settings)}
     settings = Settings(**{**base, "groq_api_key": "g", "cartesia_api_key": "c"})
     monkeypatch.setattr(llm, "run_model", lambda s, m: "nope")
-    script = {"title": "", "beats": [
+    script = {"title": "What if you had creative mode in real life?", "beats": [
         {"narration": "You open your inventory and grab a pickaxe.", "setting": "park", "characters": ["Sam"]},
         {"narration": "Sam eats lunch.", "setting": "kitchen", "characters": ["Sam"]}]}
     scenes = direct.direct_scenes(settings, script)["scenes"]
     assert scenes[0]["hotbar"]["items"] and "hotbar" not in scenes[1]
 
+
+
+def test_no_hotbar_on_ordinary_videos_even_if_the_ai_asks(monkeypatch):
+    base = {f.name: (f.default if f.default is not dataclasses.MISSING else None) for f in dataclasses.fields(Settings)}
+    settings = Settings(**{**base, "groq_api_key": "g", "cartesia_api_key": "c"})
+    reply = '{"scenes": [{"setting": "store", "hotbar": {"items": ["sword"]}}]}'
+    monkeypatch.setattr(llm, "run_model", lambda s, m: reply if "art director" in m[0].content else "nope")
+    script = {"title": "What if you never slept?", "beats": [
+        {"narration": "Check your inventory of city blocks and crafting skills.", "setting": "store", "characters": ["Sam"]}]}
+    assert "hotbar" not in direct.direct_scenes(settings, script)["scenes"][0]
