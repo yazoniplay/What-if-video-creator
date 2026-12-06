@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import textwrap
 
 from whatif.render.anim import clamp, ease_out
 from whatif.render.compose import FONT
@@ -48,4 +49,33 @@ def bubble_svg(kind: str, text: str, x: float, head_y: float, head_r: float, t: 
     body += el("text", text, x=cx, y=cy + r * 0.32, font_size=r * 0.9, font_family=FONT, font_weight="800",
                text_anchor="middle", fill="#1b1f24")
     return group(body, transform=f"translate({cx:.1f} {cy:.1f}) scale({0.6 + 0.4 * clamp(pop):.3f}) translate({-cx:.1f} {-cy:.1f})",
+                 opacity=pop)
+
+
+SAY_WRAP = 26      # characters per line
+SAY_SIZE = 40      # px, on screen
+
+
+def say_svg(text: str, head: tuple[float, float, float], t: float, width: int, height: int) -> str:
+    """A speech bubble with the spoken words, in screen space. `head` is the speaker's head (x, y, radius)
+    on screen; the bubble sits above it, is kept inside the frame, and its tail points at the head."""
+    pop = ease_out(t / 0.18)
+    if pop <= 0 or not text:
+        return ""
+    lines = textwrap.wrap(" ".join(text.split()), SAY_WRAP, break_long_words=False)[:4]
+    longest = max(len(ln) for ln in lines)
+    w, h = longest * SAY_SIZE * 0.55 + 56, len(lines) * SAY_SIZE * 1.22 + 36
+    hx, hy, hr = head
+    x = min(max(hx - w / 2, 24), width - w - 24)
+    y = min(max(hy - hr - h - 38, 24), height - h - 120)
+    tip_x, tip_y = min(max(hx, x + 40), x + w - 40), y + h
+    tail = path(f"M{tip_x - 18:.1f},{tip_y - 2:.1f} L{min(max(hx, x + 20), x + w - 20):.1f},{min(hy - hr * 0.9, tip_y + 34):.1f} "
+                f"L{tip_x + 18:.1f},{tip_y - 2:.1f} Z", "#ffffff", stroke="#1b1f24", stroke_width=5, stroke_linejoin="round")
+    box = el("rect", x=x, y=y, width=w, height=h, rx=26, fill="#ffffff", stroke="#1b1f24", stroke_width=5)
+    cover = el("rect", x=tip_x - 15, y=tip_y - 8, width=30, height=10, fill="#ffffff")
+    words = "".join(el("text", ln, x=x + w / 2, y=y + 18 + SAY_SIZE * (0.9 + 1.22 * i), font_size=SAY_SIZE, font_family=FONT,
+                      font_weight="700", text_anchor="middle", fill="#1b1f24", xml_space="preserve")
+                    for i, ln in enumerate(lines))
+    return group(tail + box + cover + words,
+                 transform=f"translate({tip_x:.1f} {tip_y:.1f}) scale({0.85 + 0.15 * pop:.3f}) translate({-tip_x:.1f} {-tip_y:.1f})",
                  opacity=pop)

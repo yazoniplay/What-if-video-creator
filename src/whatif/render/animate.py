@@ -122,6 +122,7 @@ class BeatAnimator:
             world += person.chair(back_ground, WIDTH, t)
             world += draw_character(cv, sp, WIDTH, HEIGHT, back_ground, anim=state).body
             world += person.desk(back_ground, WIDTH, t)
+        said: list[tuple[str, tuple[float, float, float], float]] = []
         for i in self.order:
             ch = self.scene.characters[i]
             state = anim.character_anim(
@@ -134,14 +135,19 @@ class BeatAnimator:
                 world += draw_prop("chair", ch.x * WIDTH + state.dx, ground, ch.scale * 1.6, t)
             drawn = draw_character(cv, ch, WIDTH, HEIGHT, ground, anim=state)
             world += drawn.body
+            talk = self.plan.talk_at(ch.name, t)
+            if talk and talk.text:
+                said.append((talk.text, (drawn.head_x, drawn.head_y, drawn.head_r), t - talk.start))
             wanted = bubbles.bubble_for(ch.pose, state.expression or ch.expression)
-            if wanted and not self.plan.speaking(ch.name, t):
+            if wanted and not talk:
                 world += bubbles.bubble_svg(*wanted, drawn.head_x, drawn.head_y, drawn.head_r, t, ch.facing == "right")
         for prop in self.scene.props:
             if prop.layer == "front":
                 world += draw_prop(prop.name, prop.x * WIDTH, ground, prop.scale, t)
         camera = f"scale({zoom:.5f}) translate({-left:.2f} {-top:.2f})"
         front = draw_dust(t, WIDTH, HEIGHT, self.seed)
+        for text, (hx, hy, hr), age in said:  # spoken lines, in screen space so they stay readable at any zoom
+            front += bubbles.say_svg(text, ((hx - left) * zoom, (hy - top) * zoom, hr * zoom), age, WIDTH, HEIGHT)
         if self.scene.weather and self.scene.setting in OUTDOOR:
             front += draw_weather(self.scene.weather, t, WIDTH, HEIGHT, self.seed)
         if self.scene.counter:

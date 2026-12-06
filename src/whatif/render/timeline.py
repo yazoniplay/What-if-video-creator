@@ -35,6 +35,7 @@ class Talk:
     name: str  # character name (upper case) that is speaking
     start: float
     end: float
+    text: str = ""  # what they say, shown in a speech bubble
 
 
 @dataclass
@@ -52,6 +53,12 @@ class BeatPlan:
 
     def speaking(self, name: str | None, t: float) -> bool:
         return bool(name) and any(k.name == name and k.start <= t < k.end for k in self.talks)
+
+    def talk_at(self, name: str | None, t: float) -> "Talk | None":
+        for k in self.talks:
+            if k.name == name and k.start <= t < k.end:
+                return k
+        return None
 
     def caption_at(self, t: float) -> Caption | None:
         for caption in self.captions:
@@ -172,10 +179,13 @@ def build_plans(
             if seg.get("kind") == "announcement":  # spoken over the card, which replaces the caption
                 plan.announce = duration
                 continue
-            plan.captions += _chunks(_flatten_words(seg, duration), [] if is_dialogue else emphasis, offset)
-            if is_dialogue and seg.get("speaker") in SPEAKERS:
-                speaker = seg["speaker"]
-                plan.talks.append(Talk(names.get(speaker, speaker.upper()), offset, offset + duration))
+            speaker = seg.get("speaker") if is_dialogue and seg.get("speaker") in SPEAKERS else None
+            who = names.get(speaker, speaker.upper()) if speaker else None
+            on_screen = who in {c.name for c in scene.characters if c.name}
+            if not (who and on_screen):  # a spoken line shows in the speaker's bubble instead of the caption
+                plan.captions += _chunks(_flatten_words(seg, duration), [] if is_dialogue else emphasis, offset)
+            if who:
+                plan.talks.append(Talk(who, offset, offset + duration, str(seg.get("text", "")).strip()))
         plan.captions.sort(key=lambda c: c.start)
         plan.captions = _trim_overlaps(plan.captions)
         index_of = {c.name: i for i, c in enumerate(scene.characters) if c.name}
