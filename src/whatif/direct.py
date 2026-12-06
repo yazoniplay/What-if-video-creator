@@ -276,7 +276,7 @@ def flat_words(text: str) -> list[str]:
 
 
 def _props(raw: Any, narration: str, setting: str, index: int = 0, clear_of: list[float] | None = None) -> list[dict]:
-    """Model-chosen props when valid, otherwise what the narration implies."""
+    """Model-chosen props when valid, plus anything the narration names that it left out."""
     names: list[str] = []
     if isinstance(raw, list):
         for item in raw:
@@ -285,6 +285,9 @@ def _props(raw: Any, narration: str, setting: str, index: int = 0, clear_of: lis
                 names.append(name)
     if not names:
         return scenery.guess_props(narration, setting, index, clear_of)
+    for named in scenery.named_props(narration, setting):  # things the narration says that the model left out
+        if named not in names:
+            names.append(named)
     return scenery.place(names[:scenery.MAX_AUTO_PROPS], index, clear_of or [])
 
 

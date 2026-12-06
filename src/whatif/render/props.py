@@ -343,6 +343,165 @@ def lightbulb(x, y, s, t):
             + path(f"M{x - 12 * s:.1f},{cy + 28 * s:.1f} q{12 * s:.1f},{-28 * s:.1f} {24 * s:.1f},0", "none", stroke="#d9a000", stroke_width=3 * s))
 
 
+# ---- things that can appear anywhere a story names them -------------------------------------------------
+
+def money(x, y, s, t):
+    """A stack of cash with a few bills fluttering up from it."""
+    out = ellipse(x, y, 90 * s, 12 * s, "#000", opacity=0.22)
+    for i in range(5):
+        out += rect(x - 70 * s, y - (18 + i * 17) * s, 140 * s, 18 * s, "#5fae6b" if i % 2 else "#4a9a5a", rx=4 * s, stroke="#2f6b3c", stroke_width=2 * s)
+        out += rect(x - 14 * s, y - (15 + i * 17) * s, 28 * s, 12 * s, "#2f6b3c", rx=3 * s)
+    for i in range(4):
+        k = (t * 0.35 + i / 4) % 1.0
+        bx, by = x + math.sin(k * 6 + i * 2) * 60 * s, y - (110 + k * 190) * s
+        out += group(rect(-26 * s, -13 * s, 52 * s, 26 * s, "#7ccb86", rx=3 * s, stroke="#2f6b3c", stroke_width=2 * s)
+                     + circle(0, 0, 7 * s, "#2f6b3c"), transform=f"translate({bx:.1f} {by:.1f}) rotate({math.sin(t * 2 + i) * 25:.1f})",
+                     opacity=min(1.0, (1 - k) * 2.5))
+    return out
+
+
+def coins(x, y, s, t):
+    out = ellipse(x, y, 80 * s, 11 * s, "#000", opacity=0.22)
+    for i, (dx, dy) in enumerate([(-40, 0), (0, 0), (40, 0), (-20, -16), (20, -16), (0, -32)]):
+        out += ellipse(x + dx * s, y - 10 * s + dy * s, 26 * s, 10 * s, "#e6b422", stroke="#a67c00", stroke_width=2 * s)
+    glint = 0.5 + 0.5 * math.sin(t * 4)
+    return out + circle(x + 8 * s, y - 52 * s, 5 * s, "#fff", opacity=glint)
+
+
+def duck(x, y, s, t):
+    """A yellow duck that waddles side to side."""
+    wob = math.sin(t * 5)
+    ox = math.sin(t * 1.4) * 40 * s
+    cx = x + ox
+    out = ellipse(cx, y, 70 * s, 10 * s, "#000", opacity=0.22)
+    body = (ellipse(0, -52 * s, 62 * s, 42 * s, "#f6d233") + path(f"M{40 * s:.1f},{-60 * s:.1f} q{30 * s:.1f},{-6 * s:.1f} {50 * s:.1f},{-40 * s:.1f} q{-30 * s:.1f},{14 * s:.1f} {-50 * s:.1f},{14 * s:.1f}", "#f6d233")
+            + circle(52 * s, -96 * s, 30 * s, "#f6d233") + ellipse(78 * s, -88 * s, 22 * s, 9 * s, "#f08a24")
+            + circle(58 * s, -104 * s, 4.5 * s, "#1b1f24") + ellipse(-10 * s, -54 * s, 30 * s, 17 * s, "#e8bd1c")
+            + path(f"M{-60 * s:.1f},{-60 * s:.1f} l{-22 * s:.1f},{-14 * s:.1f} l{8 * s:.1f},{22 * s:.1f}", "#f6d233"))
+    feet = rect(-20 * s, -8 * s, 26 * s, 8 * s, "#f08a24", rx=3 * s) + rect(14 * s, -8 * s, 26 * s, 8 * s, "#f08a24", rx=3 * s)
+    return out + group(feet + body, transform=f"translate({cx:.1f} {y:.1f}) rotate({wob * 4:.1f})")
+
+
+def clown(x, y, s, t):
+    """A small clown: rainbow wig, red nose, baggy suit, waving arm."""
+    sway = math.sin(t * 3) * 3
+    out = ellipse(x, y, 70 * s, 11 * s, "#000", opacity=0.22)
+    out += rect(x - 38 * s, y - 14 * s, 34 * s, 14 * s, "#e8483c", rx=7 * s) + rect(x + 4 * s, y - 14 * s, 34 * s, 14 * s, "#e8483c", rx=7 * s)
+    out += rect(x - 30 * s, y - 110 * s, 22 * s, 100 * s, "#f3c11e") + rect(x + 8 * s, y - 110 * s, 22 * s, 100 * s, "#3b8be0")
+    out += ellipse(x, y - 160 * s, 62 * s, 70 * s, "#7a4ec9") + ellipse(x, y - 160 * s, 62 * s, 70 * s, "#e8483c", opacity=0.0)
+    wave = math.sin(t * 6) * 20
+    out += line(x + 54 * s, y - 190 * s, x + 90 * s, y - 250 * s + wave * s, "#3b8be0", 16 * s)
+    out += circle(x + 92 * s, y - 254 * s + wave * s, 11 * s, "#fff")
+    out += line(x - 54 * s, y - 190 * s, x - 86 * s, y - 130 * s, "#3b8be0", 16 * s) + circle(x - 88 * s, y - 126 * s, 11 * s, "#fff")
+    for i, c in enumerate(["#e8483c", "#f3c11e", "#4fb06d", "#3b8be0"]):  # wig tufts
+        out += circle(x - 66 * s + i * 8 * s, y - 262 * s + abs(i - 1.5) * 8 * s, 24 * s, c)
+        out += circle(x + 66 * s - i * 8 * s, y - 262 * s + abs(i - 1.5) * 8 * s, 24 * s, c) if i < 2 else ""
+    out += circle(x + sway * 0.2, y - 262 * s, 30 * s, "#e8483c", opacity=0.0)
+    out += circle(x, y - 270 * s, 50 * s, "#f6e3d0", stroke="#c9a98c", stroke_width=2 * s)
+    out += circle(x - 18 * s, y - 280 * s, 6 * s, "#1b1f24") + circle(x + 18 * s, y - 280 * s, 6 * s, "#1b1f24")
+    out += circle(x, y - 262 * s, 12 * s, "#e8231e") + path(f"M{x - 20 * s:.1f},{y - 244 * s:.1f} q{20 * s:.1f},{18 * s:.1f} {40 * s:.1f},0", "none", stroke="#e8231e", stroke_width=5 * s)
+    return group(out, transform=f"rotate({sway * 0.3:.2f} {x:.1f} {y:.1f})")
+
+
+def dog(x, y, s, t):
+    wag = math.sin(t * 12) * 18
+    out = ellipse(x, y, 80 * s, 10 * s, "#000", opacity=0.22)
+    out += rect(x - 56 * s, y - 40 * s, 14 * s, 40 * s, "#a8794a") + rect(x - 22 * s, y - 40 * s, 14 * s, 40 * s, "#a8794a")
+    out += rect(x + 12 * s, y - 40 * s, 14 * s, 40 * s, "#a8794a") + rect(x + 44 * s, y - 40 * s, 14 * s, 40 * s, "#a8794a")
+    out += ellipse(x, y - 62 * s, 74 * s, 34 * s, "#c08a56")
+    out += line(x - 68 * s, y - 70 * s, x - 96 * s, y - 100 * s + wag * s, "#c08a56", 11 * s)
+    out += circle(x + 70 * s, y - 96 * s, 30 * s, "#c08a56") + ellipse(x + 98 * s, y - 88 * s, 18 * s, 13 * s, "#e1b78a")
+    out += ellipse(x + 56 * s, y - 118 * s, 11 * s, 22 * s, "#8a5c33") + circle(x + 98 * s, y - 94 * s, 5 * s, "#1b1f24")
+    return out + circle(x + 78 * s, y - 104 * s, 4.5 * s, "#1b1f24")
+
+
+def cat(x, y, s, t):
+    sway = math.sin(t * 2.5) * 16
+    out = ellipse(x, y, 60 * s, 9 * s, "#000", opacity=0.22)
+    out += path(f"M{x - 40 * s:.1f},{y - 20 * s:.1f} q{-50 * s:.1f},{-30 * s:.1f} {-20 * s + sway * s:.1f},{-90 * s:.1f}", "none", stroke="#6b6f78", stroke_width=12 * s, stroke_linecap="round")
+    out += ellipse(x, y - 44 * s, 46 * s, 40 * s, "#7f838c") + circle(x + 24 * s, y - 96 * s, 30 * s, "#7f838c")
+    out += _poly([(x + 2 * s, y - 112 * s), (x + 6 * s, y - 148 * s), (x + 26 * s, y - 120 * s)], "#7f838c")
+    out += _poly([(x + 28 * s, y - 120 * s), (x + 48 * s, y - 148 * s), (x + 50 * s, y - 108 * s)], "#7f838c")
+    out += circle(x + 16 * s, y - 100 * s, 4 * s, "#1b1f24") + circle(x + 36 * s, y - 100 * s, 4 * s, "#1b1f24") + circle(x + 26 * s, y - 90 * s, 3 * s, "#e58aa0")
+    return out
+
+
+def pizza(x, y, s, t):
+    top = y - 130 * s
+    out = table(x, y, s, t)
+    out += ellipse(x, top - 8 * s, 90 * s, 14 * s, "#d9a35b") + ellipse(x, top - 12 * s, 80 * s, 11 * s, "#f0c24a")
+    for dx, dy in [(-40, 0), (-8, 3), (30, -1), (52, 3), (-62, 4), (12, -3)]:
+        out += ellipse(x + dx * s, top - 12 * s + dy * s, 9 * s, 3.5 * s, "#c8442f")
+    return out
+
+
+def burger(x, y, s, t):
+    top = y - 130 * s
+    out = table(x, y, s, t)
+    out += ellipse(x, top - 6 * s, 56 * s, 10 * s, "#d98f3d") + rect(x - 52 * s, top - 22 * s, 104 * s, 14 * s, "#6b3d22", rx=7 * s)
+    out += rect(x - 56 * s, top - 30 * s, 112 * s, 8 * s, "#5fae3b", rx=4 * s) + rect(x - 50 * s, top - 36 * s, 100 * s, 7 * s, "#f3c11e")
+    return out + path(f"M{x - 54 * s:.1f},{top - 36 * s:.1f} a{54 * s:.1f},{40 * s:.1f} 0 0 1 {108 * s:.1f},0 z", "#e0a04c")
+
+
+def rocket(x, y, s, t):
+    bob = math.sin(t * 2) * 6 * s
+    flame = 30 + 14 * math.sin(t * 18)
+    by = y + bob
+    out = ellipse(x, y, 60 * s, 9 * s, "#000", opacity=0.22)
+    out += _poly([(x - 20 * s, by - 20 * s), (x + 20 * s, by - 20 * s), (x, by - 20 * s + flame * s)], "#ff9a2e")
+    out += _poly([(x - 36 * s, by - 90 * s), (x - 70 * s, by - 30 * s), (x - 36 * s, by - 40 * s)], "#d64545") + _poly([(x + 36 * s, by - 90 * s), (x + 70 * s, by - 30 * s), (x + 36 * s, by - 40 * s)], "#d64545")
+    out += path(f"M{x - 36 * s:.1f},{by - 20 * s:.1f} L{x - 36 * s:.1f},{by - 170 * s:.1f} Q{x:.1f},{by - 270 * s:.1f} {x + 36 * s:.1f},{by - 170 * s:.1f} L{x + 36 * s:.1f},{by - 20 * s:.1f} Z", "#eceff4", stroke="#9aa3b2", stroke_width=3 * s)
+    return out + circle(x, by - 150 * s, 17 * s, "#6cb8ee", stroke="#3b6e99", stroke_width=4 * s) + rect(x - 36 * s, by - 80 * s, 72 * s, 10 * s, "#d64545")
+
+
+def robot(x, y, s, t):
+    blink = 1.0 if (t % 3.0) > 0.15 else 0.1
+    out = ellipse(x, y, 70 * s, 10 * s, "#000", opacity=0.22)
+    out += rect(x - 40 * s, y - 40 * s, 24 * s, 40 * s, "#7c8794") + rect(x + 16 * s, y - 40 * s, 24 * s, 40 * s, "#7c8794")
+    out += rect(x - 56 * s, y - 170 * s, 112 * s, 134 * s, "#a9b4c2", rx=12 * s, stroke="#6a7584", stroke_width=3 * s)
+    out += rect(x - 76 * s, y - 160 * s, 18 * s, 80 * s, "#7c8794", rx=8 * s) + rect(x + 58 * s, y - 160 * s, 18 * s, 80 * s, "#7c8794", rx=8 * s)
+    out += circle(x, y - 128 * s, 14 * s, "#4fd6c4", opacity=0.5 + 0.5 * math.sin(t * 3))
+    out += rect(x - 46 * s, y - 270 * s, 92 * s, 80 * s, "#a9b4c2", rx=14 * s, stroke="#6a7584", stroke_width=3 * s)
+    out += ellipse(x - 20 * s, y - 232 * s, 10 * s, 12 * s * blink, "#1b1f24") + ellipse(x + 20 * s, y - 232 * s, 10 * s, 12 * s * blink, "#1b1f24")
+    return out + line(x, y - 270 * s, x, y - 300 * s, "#6a7584", 5 * s) + circle(x, y - 304 * s, 8 * s, "#d64545")
+
+
+def heart(x, y, s, t):
+    k = 1 + 0.12 * math.sin(t * 5) ** 2
+    cy = y - 150 * s
+    return group(path("M0,40 C-70,-10 -50,-70 0,-30 C50,-70 70,-10 0,40 Z", "#e8483c", stroke="#a82820", stroke_width=4),
+                 transform=f"translate({x:.1f} {cy:.1f}) scale({s * 1.5 * k:.3f})")
+
+
+def bicycle(x, y, s, t):
+    out = ellipse(x, y, 100 * s, 9 * s, "#000", opacity=0.2)
+    for cx in (x - 62 * s, x + 62 * s):
+        out += circle(cx, y - 40 * s, 40 * s, "none", stroke="#2b2f36", stroke_width=6 * s)
+        for i in range(6):
+            a = t * 4 + i * math.pi / 3
+            out += line(cx, y - 40 * s, cx + math.cos(a) * 38 * s, y - 40 * s + math.sin(a) * 38 * s, "#8a8f98", 1.5 * s)
+    out += _poly([(x - 62 * s, y - 40 * s), (x - 6 * s, y - 40 * s), (x + 20 * s, y - 100 * s), (x - 40 * s, y - 100 * s)], "none", stroke="#d64545", stroke_width=6 * s)
+    out += line(x + 20 * s, y - 100 * s, x + 62 * s, y - 40 * s, "#d64545", 6 * s) + line(x + 20 * s, y - 100 * s, x + 28 * s, y - 118 * s, "#2b2f36", 6 * s)
+    return out + rect(x - 54 * s, y - 112 * s, 30 * s, 9 * s, "#2b2f36", rx=4 * s)
+
+
+def bus(x, y, s, t):
+    out = ellipse(x, y, 150 * s, 12 * s, "#000", opacity=0.25)
+    out += rect(x - 170 * s, y - 150 * s, 340 * s, 120 * s, "#f3b21b", rx=16 * s, stroke="#b27f0c", stroke_width=3 * s)
+    for i in range(5):
+        out += rect(x - 150 * s + i * 62 * s, y - 132 * s, 50 * s, 46 * s, "#bfe3f2", rx=6 * s)
+    out += rect(x - 170 * s, y - 70 * s, 340 * s, 8 * s, "#2b2f36") + circle(x - 100 * s, y - 28 * s, 27 * s, "#2b2f36") + circle(x + 100 * s, y - 28 * s, 27 * s, "#2b2f36")
+    return out + circle(x - 100 * s, y - 28 * s, 11 * s, "#8a8f98") + circle(x + 100 * s, y - 28 * s, 11 * s, "#8a8f98")
+
+
+def key(x, y, s, t):
+    glint = 0.5 + 0.5 * math.sin(t * 4)
+    cy = y - 120 * s
+    out = circle(x - 40 * s, cy, 34 * s, "none", stroke="#e6b422", stroke_width=14 * s) + line(x - 8 * s, cy, x + 90 * s, cy, "#e6b422", 14 * s)
+    out += rect(x + 54 * s, cy, 12 * s, 30 * s, "#e6b422") + rect(x + 78 * s, cy, 12 * s, 22 * s, "#e6b422")
+    return out + circle(x - 62 * s, cy - 24 * s, 5 * s, "#fff", opacity=glint)
+
+
 PROPS: dict[str, Prop] = {
     "table": table, "cake": cake, "chair": chair, "desk": desk, "bed": bed, "crib": crib, "highchair": highchair,
     "tv": tv, "bookshelf": bookshelf, "fridge": fridge, "stove": stove, "door": door, "tree": tree, "bush": bush,
@@ -352,6 +511,8 @@ PROPS: dict[str, Prop] = {
     "trophy": trophy, "podium": podium, "umbrella": umbrella,
     "alarm_clock": alarm_clock, "wall_clock": wall_clock, "coffee": coffee, "hourglass": hourglass, "calendar": calendar,
     "lightbulb": lightbulb,
+    "money": money, "coins": coins, "duck": duck, "clown": clown, "dog": dog, "cat": cat, "pizza": pizza,
+    "burger": burger, "rocket": rocket, "robot": robot, "heart": heart, "bicycle": bicycle, "bus": bus, "key": key,
 }
 
 

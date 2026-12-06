@@ -125,3 +125,20 @@ def test_held_items_follow_the_narration():
 def test_clock_props_animate():
     for name in ("alarm_clock", "wall_clock", "hourglass", "calendar", "coffee", "lightbulb"):
         assert props.draw_prop(name, 900, 900, 1.0, 0.5) != props.draw_prop(name, 900, 900, 1.0, 2.7)
+
+
+def test_named_things_become_props():
+    from whatif.render import scenery
+    from whatif.render.props import PROPS
+    cases = {"A clown emerges from the balloons.": "clown", "The duck watches the march.": "duck",
+             "You have a million dollars.": "money", "The dog barks all night.": "dog", "A robot waves.": "robot"}
+    for text, name in cases.items():
+        assert name in [p["name"] for p in scenery.guess_props(text, "street", 0)], text
+    assert all(n in PROPS for n, _ in scenery.PROP_RULES)
+    assert "bus" not in [p["name"] for p in scenery.guess_props("A busy city.", "street", 0)]
+
+
+def test_model_props_are_topped_up_with_things_the_narration_names():
+    from whatif import direct
+    names = [p["name"] for p in direct._props([{"name": "balloons"}], "A clown pops them while the duck watches.", "home", 0)]
+    assert names[0] == "balloons" and "clown" in names and "duck" in names

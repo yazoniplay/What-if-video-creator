@@ -35,6 +35,20 @@ SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # (prop, keywords). Earlier entries get the better floor slots.
 PROP_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("clown", ("clown", "clowns", "circus")),
+    ("duck", ("duck", "ducks", "duckling", "quack")),
+    ("money", ("money", "cash", "dollars", "dollar", "million", "millionaire", "rich", "refund", "paycheck", "bills")),
+    ("coins", ("coin", "coins", "gold", "treasure", "jackpot")),
+    ("dog", ("dog", "dogs", "puppy", "barking")),
+    ("cat", ("cat", "cats", "kitten", "meow")),
+    ("pizza", ("pizza", "pizzas")),
+    ("burger", ("burger", "burgers", "hamburger", "fries")),
+    ("rocket", ("rocket", "rockets", "launchpad", "blast off")),
+    ("robot", ("robot", "robots", "android", "automaton")),
+    ("heart", ("love", "valentine", "romance", "heartbroken")),
+    ("bicycle", ("bike", "bikes", "bicycle", "cycling")),
+    ("bus", ("bus", "buses", "school bus")),
+    ("key", ("keys", "unlock", "unlocked", "locksmith")),
     ("cake", ("birthday", "cake", "candle", "candles")),
     ("balloons", ("balloon", "balloons", "party", "celebrate", "celebration")),
     ("gift", ("gift", "gifts", "present", "presents")),
@@ -240,6 +254,12 @@ def slots_for(index: int, clear_of: list[float], gap: float = 0.13) -> list[floa
 def place(names: list[str], index: int, clear_of: list[float]) -> list[dict]:
     slots = slots_for(index, clear_of)
     return [{"name": n, "x": slots[i % len(slots)], "scale": 1.0, "layer": "back"} for i, n in enumerate(names)]
+
+
+def named_props(text: str, setting: str) -> list[str]:
+    """Props the narration names outright (no setting dressing)."""
+    lowered = text.lower()
+    return [name for name, words in PROP_RULES if _has(lowered, words) and fits(name, setting)]
 
 
 def guess_props(text: str, setting: str, index: int = 0, clear_of: list[float] | None = None,
