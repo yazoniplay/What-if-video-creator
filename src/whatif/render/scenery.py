@@ -16,8 +16,15 @@ SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("playground", ("playground", "recess", "swing", "seesaw")),
     ("restaurant", ("restaurant", "cafe", "café", "diner", "waiter", "lunch", "menu")),
     ("beach", ("beach", "ocean", "seaside", "shore", "swimming", "tide")),
+    ("laboratory", ("laboratory", "lab", "scientist", "scientists", "experiment", "microscope", "petri", "researchers")),
+    ("library", ("library", "librarian", "reading room", "study hall")),
+    ("store", ("store", "supermarket", "grocery", "shop", "shopping", "mall", "checkout")),
+    ("gym", ("gym", "workout", "exercise", "treadmill", "weights", "lifting", "fitness")),
+    ("station", ("train", "subway", "metro", "platform", "railway", "bus stop", "commuters")),
+    ("rooftop", ("rooftop", "skyscraper", "skyline", "balcony")),
+    ("arctic", ("arctic", "antarctic", "glacier", "tundra", "polar", "iceberg")),
     ("classroom", ("classroom", "school", "lecture", "university", "campus", "teacher", "students", "homework")),
-    ("office", ("office", "boardroom", "meeting room", "laboratory", "lab", "bank", "courtroom", "studio", "registry")),
+    ("office", ("office", "boardroom", "meeting room", "bank", "courtroom", "studio", "registry")),
     ("park", ("park", "picnic", "bench", "jogging")),
     ("home", ("home", "living room", "apartment", "house", "dinner", "family", "birthday")),
     ("desert", ("desert", "dune", "canyon", "sahara")),
@@ -69,6 +76,8 @@ SETTING_PROPS: dict[str, tuple[str, ...]] = {
     "street": ("traffic_light", "car"), "classroom": ("bookshelf", "plant"), "home": ("lamp", "plant"),
     "kitchen": ("fridge",), "bedroom": ("bed", "lamp"), "playground": ("swing", "slide"),
     "park": ("bench", "tree"), "beach": ("umbrella",), "restaurant": ("plant", "lamp"),
+    "laboratory": ("computer", "lightbulb"), "library": ("bookshelf", "lamp"), "store": ("plant",), "gym": ("trophy", "ball"),
+    "station": ("bench", "wall_clock"), "rooftop": ("flag",), "arctic": ("tent", "campfire"),
     "office": ("computer", "plant"), "forest": ("campfire",), "hospital": (),
 }
 SLOTS = (0.12, 0.88, 0.30, 0.70, 0.5, 0.2, 0.8, 0.4)  # x fractions along the floor, outermost first
@@ -95,7 +104,8 @@ POSE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 def _has(text: str, words: tuple[str, ...]) -> bool:
-    return any(re.search(rf"\b{re.escape(w)}", text) for w in words)
+    """Whole-word match for short words ("car" must not match "care"), word-start match for longer ones."""
+    return any(re.search(rf"\b{re.escape(w)}\b" if len(w) <= 4 else rf"\b{re.escape(w)}", text) for w in words)
 
 
 def guess_setting(text: str) -> str | None:
@@ -156,22 +166,22 @@ def guess_pose(text: str) -> str | None:
     return None
 
 
-INDOOR = ("home", "kitchen", "bedroom", "classroom", "office", "restaurant", "hospital")
+INDOOR = ("home", "kitchen", "bedroom", "classroom", "office", "restaurant", "hospital", "laboratory", "library", "store", "gym")
 # Where each prop makes sense. A prop not listed here fits anywhere.
 PROP_SETTINGS: dict[str, tuple[str, ...]] = {
     "bed": ("bedroom", "hospital", "home"), "crib": ("home", "bedroom", "hospital"),
     "highchair": ("home", "kitchen"), "fridge": ("kitchen", "home", "restaurant"),
     "stove": ("kitchen", "home", "restaurant"), "tv": ("home", "bedroom", "restaurant"),
-    "bookshelf": ("classroom", "office", "home", "bedroom"), "lockers": ("classroom",),
-    "computer": ("office", "classroom", "home", "bedroom"), "podium": ("office", "classroom"),
+    "bookshelf": ("classroom", "office", "home", "bedroom", "library"), "lockers": ("classroom",),
+    "computer": ("office", "classroom", "home", "bedroom", "laboratory", "library"), "podium": ("office", "classroom"),
     "car": ("street", "park"), "traffic_light": ("street",), "house": ("street", "park", "playground"),
     "swing": ("playground", "park"), "slide": ("playground", "park"),
-    "bench": ("park", "street", "playground"), "tree": ("park", "forest", "playground", "street", "beach"),
-    "campfire": ("forest", "beach", "desert"), "tent": ("forest", "beach", "desert"),
-    "ball": ("playground", "park", "beach"), "umbrella": ("beach", "street", "park"),
-    "trophy": ("office", "classroom", "home", "playground", "street"),
-    "flag": ("office", "classroom", "street", "park"), "table": INDOOR, "chair": INDOOR, "desk": ("classroom", "office"),
-    "alarm_clock": ("bedroom", "home", "office"), "wall_clock": INDOOR, "coffee": ("kitchen", "office", "restaurant", "home"),
+    "bench": ("park", "street", "playground", "station"), "tree": ("park", "forest", "playground", "street", "beach"),
+    "campfire": ("forest", "beach", "desert", "arctic"), "tent": ("forest", "beach", "desert", "arctic"),
+    "ball": ("playground", "park", "beach", "gym"), "umbrella": ("beach", "street", "park", "station", "rooftop"),
+    "trophy": ("office", "classroom", "home", "playground", "street", "gym"),
+    "flag": ("office", "classroom", "street", "park", "rooftop", "station"), "table": INDOOR, "chair": INDOOR, "desk": ("classroom", "office"),
+    "alarm_clock": ("bedroom", "home", "office"), "wall_clock": INDOOR + ("station",), "coffee": ("kitchen", "office", "restaurant", "home"),
     "hourglass": INDOOR + ("street", "park"), "calendar": ("office", "classroom", "home", "kitchen", "bedroom"),
     "lightbulb": INDOOR,
     "lamp": INDOOR, "plant": INDOOR, "blocks": ("home", "classroom", "playground", "bedroom"),
@@ -210,7 +220,27 @@ def guess_props(text: str, setting: str, index: int = 0, clear_of: list[float] |
 
 # Background people most scenes would have, unless the moment is intimate.
 DEFAULT_EXTRAS = {"classroom": "students", "office": "coworkers", "street": "passersby", "park": "passersby",
-                  "beach": "passersby", "playground": "crowd", "hospital": "passersby", "restaurant": "passersby"}
+                  "beach": "passersby", "playground": "crowd", "hospital": "passersby", "restaurant": "passersby",
+                  "laboratory": "coworkers", "library": "students", "store": "passersby", "gym": "passersby", "station": "passersby"}
+
+# Other places that suit a story currently set in a given one, to break up long runs in one room.
+VARIETY = {
+    "office": ("laboratory", "library", "station", "rooftop", "restaurant", "store"),
+    "home": ("kitchen", "bedroom", "park", "store"), "bedroom": ("home", "kitchen", "park"),
+    "kitchen": ("home", "restaurant", "store"), "classroom": ("library", "playground", "park", "gym"),
+    "hospital": ("laboratory", "home", "street"), "laboratory": ("hospital", "office", "library"),
+    "street": ("station", "park", "store", "rooftop"), "park": ("street", "playground", "beach", "station"),
+    "library": ("classroom", "office", "home"), "store": ("street", "home", "restaurant"),
+    "gym": ("park", "street", "home"), "station": ("street", "rooftop", "office"),
+    "rooftop": ("street", "station", "park"), "beach": ("park", "street", "restaurant"),
+    "restaurant": ("street", "home", "kitchen"), "playground": ("park", "street", "classroom"),
+}
+
+
+def vary(setting: str, index: int) -> str:
+    """A different, plausible place to move the scene to, rotating with the beat number."""
+    options = VARIETY.get(setting)
+    return options[index % len(options)] if options else setting
 
 
 def guess_extras(text: str, setting: str, index: int = 0) -> str | None:

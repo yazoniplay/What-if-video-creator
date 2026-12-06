@@ -23,6 +23,7 @@ from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
 BATCH_SIZE = 10
+MAX_RUN = 3          # beats in a row allowed in the same place
 SPEAKERS = ("girl_1", "girl_2", "girl_3", "boy_1", "boy_2")
 CAPTION_WORDS = 9
 
@@ -71,9 +72,12 @@ Rules:
   and in parks, "family" at gatherings; null when the scene is intimate.
 - Vary the action: use clap, jump, cheer, dance, shrug, think, raise_hand,
   laugh, cry or write when the beat describes it, not only stand, wave or point.
-- Pick the setting that best matches the beat's location; if the place is not
-  covered, choose the closest one by mood (an ocean, a rooftop or a stadium is
-  "street"; a lab or a bank is "office").
+- Pick the setting that best matches the beat's location. There are many
+  places, so use the specific one (laboratory, library, store, gym, station,
+  rooftop, arctic, kitchen, bedroom, park and so on). "office" is only for an
+  actual office; if the place is not covered, choose the closest by mood.
+- Do not stay in one place for more than three beats in a row: move to another
+  fitting place when the story allows it.
 - Keep the setting and time of day steady between neighbouring beats unless the
   story moves.
 - "counter" shows a number counting up on screen. Use it only when the beat's
@@ -338,6 +342,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     scenes: list[dict] = []
     previous: set[str] = set()
     previous_setting = ""
+    run = 0
     for offset in range(0, len(beats), BATCH_SIZE):
         batch = beats[offset:offset + BATCH_SIZE]
         say(f"Directing beats {offset + 1}-{offset + len(batch)} of {len(beats)}")
@@ -363,6 +368,11 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 })
             setting = _pick(choice.get("setting"), SETTINGS,
                             scenery.guess_setting(str(beat.get("setting", ""))) or scenery.guess_setting(narration) or "street")
+            run = run + 1 if setting == previous_setting else 1
+            if run > MAX_RUN:  # long stretch in one place: move to where the narration points, else a related place
+                alt = scenery.guess_setting(narration)
+                setting = alt if alt and alt != setting else scenery.vary(setting, len(scenes))
+                run = 1
             if setting != previous_setting:  # a new place re-introduces everyone on screen
                 for person in people:
                     person["label"] = person["label"] or _key(str(person.get("name", "")))
