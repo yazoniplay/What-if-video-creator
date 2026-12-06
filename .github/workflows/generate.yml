@@ -82,3 +82,14 @@ jobs:
           path: output/final.mp4
           if-no-files-found: error
           compression-level: 0  # an MP4 is already compressed
+      - name: Upload scenes.json and script.json for review
+        # Small text files, kept in their own artifact so the video download stays just the video.
+        # Runs even when the video step fails, so a broken run can still be inspected.
+        if: always() && inputs.generate_voice
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenes-and-script
+          path: |
+            output/scenes.json
+            output/script.json
+          if-no-files-found: ignore
