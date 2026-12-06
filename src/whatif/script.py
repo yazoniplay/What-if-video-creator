@@ -30,6 +30,9 @@ Given a topic and a number of chapters, return ONLY a JSON object, no prose and
 no code fences:
 {
   "title": string,
+  "grounded": boolean,   // true only if the premise touches real-world science,
+                         // history or events that research can check; false for
+                         // fictional, magical, emotional, absurd or personal premises
   "chapters": [
     {"heading": string, "summary": string}  // summary: 2-3 sentences of the
                                             // concrete facts this chapter covers
@@ -43,11 +46,18 @@ Rules:
 - Give every chapter a distinct narrative job. Do not revisit a mechanic or
   consequence just to fill space.
 - Make chapter headings specific and intriguing without clickbait.
-- Summaries must identify concrete developments and factual questions that can
-  be researched. Avoid vague topics such as "society changes".
+- Summaries must identify concrete developments. For grounded premises, include
+  factual questions that can be researched. Avoid vague topics such as "society changes".
+- Any premise is welcome, including silly, emotional or impossible ones. Take the
+  rule of the premise literally and follow its logic to unexpected places.
+- Make it entertaining, not a lecture. Every chapter needs a twist: an ironic
+  side effect, a loophole, a reversal or an absurd-but-logical escalation. Plant
+  one running gag or recurring object in chapter 1 and pay it off later. The
+  last chapter lands a real punchline or an emotionally true ending.
 - Separate the hypothetical premise from real-world facts. Never present an
   imagined outcome as established evidence.
-- Do not invent statistics. If something is impossible or uncertain, say so."""
+- Do not invent real-world statistics. For grounded premises, say so when
+  something is impossible or uncertain."""
 
 CHAPTER_PROMPT = """You are the lead writer of a polished, story-driven
 documentary about a "what if" scenario. Write for an intelligent general
@@ -102,18 +112,19 @@ STORY AND NARRATION RULES:
 - Cover the chapter summary in a logical sequence and aim for the requested
   word count with meaningful developments, not padding.
 
-FACTUAL INTEGRITY:
-- Use supplied research as the factual basis for real-world claims.
-- Distinguish demonstrated human evidence from animal studies, proposals,
-  simulations, and theoretical possibilities.
-- Preserve uncertainty and disagreement. Never turn correlation into
-  causation or a possibility into a certainty.
-- The hypothetical premise may be fictional, but clearly separate it from
-  real-world science. Do not claim that speculative technology exists.
-- Before returning JSON, audit every factual sentence against the supplied
-  sources. Remove unsupported details, invented examples presented as facts,
-  and claims stronger than the evidence. Return only the final chapter JSON.
+HUMOR AND TWISTS:
+- The video must be fun to watch. Find the comedy in the premise: take its rule
+  literally, escalate it, and show the awkward, petty or ironic ways real people
+  would deal with it. Use dry understatement, specific absurd details, and
+  callbacks to earlier jokes and the running gag.
+- Give the chapter at least one genuine twist (a reversal, a loophole, a bad
+  side effect of a good thing) and land it on the final words of a beat.
+- Mix tones: a funny chapter can still end on something true or touching. When a
+  premise is emotional, let humor and warmth carry it rather than gloom.
+- Jokes must come from the situation, never from forced puns, meme phrases or
+  "plot twist!" announcements. Never mock real groups of people.
 
+@@RULES@@
 DIALOGUE:
 - Dialogue is REQUIRED in at least two different beats in every chapter.
 - Use 1-2 concise lines per dialogue beat. Dialogue should sound like
@@ -287,8 +298,6 @@ def generate_script(
     log: Callable[[str], None] | None = None,
     checkpoint: Callable[[Script], None] | None = None,
 ) -> Script:
-    if not settings.tavily_api_key:
-        raise research.ResearchError("TAVILY_API_KEY is required for researched script generation")
     if minutes < MIN_MINUTES:
         raise ScriptError(f"minutes must be at least {MIN_MINUTES:g}")
     say = log or (lambda _message: None)
@@ -296,13 +305,26 @@ def generate_script(
     chapter_count = max(4, round(minutes * 1.2))
 
     say(f"Planning outline ({chapter_count} chapters, ~{target_words} words)")
+    grounded = True
+
+    def parse_planned(text: str):
+        nonlocal grounded
+        outline = parse_outline(text)
+        flag = _extract_json(text).get("grounded")
+        grounded = flag if isinstance(flag, bool) else True  # unknown: assume real-world and research it
+        return outline
+
     title, chapters = _ask(
         settings,
         OUTLINE_PROMPT,
         f"Topic: What if {topic}?\nWrite exactly {chapter_count} chapters.",
-        parse_outline,
+        parse_planned,
         retries,
     )
+    if grounded and not settings.tavily_api_key:
+        say("No TAVILY_API_KEY: writing without research")
+        grounded = False
+    say("Premise is grounded in real-world facts: researching" if grounded else "Premise is imaginative: writing without research")
     say(f"Outline ready: {len(chapters)} chapters, target {target_words} words")
     outline_text = "\n".join(
         f"{i}. {c['heading']}: {c['summary']}" for i, c in enumerate(chapters, 1)
@@ -328,24 +350,31 @@ def generate_script(
     all_beats: list[Beat] = []
     all_sources: list[dict[str, str]] = []
     for number, chapter in enumerate(chapters, start=1):
-        say(f"Researching chapter {number}/{len(chapters)}: {chapter['heading']}")
-        sources = research.search(settings, f"{topic}: {chapter['heading']}. {chapter['summary']} Prioritize scientific reviews, government health agencies, universities, and primary research.")
-        source_text = research.format_sources(sources)
+        sources: list[research.Source] = []
+        chapter_grounded = grounded
+        if grounded:
+            say(f"Researching chapter {number}/{len(chapters)}: {chapter['heading']}")
+            try:
+                sources = research.search(settings, f"{topic}: {chapter['heading']}. {chapter['summary']} Prioritize scientific reviews, government health agencies, universities, and primary research.")
+            except research.ResearchError as error:
+                say(f"Research unavailable ({error}); writing this chapter without sources")
+                chapter_grounded = False
+        source_text = research.format_sources(sources) if sources else ""
         all_sources.extend({"title": source.title, "url": source.url} for source in sources)
-        say(f"Found {len(sources)} sources; drafting and self-checking chapter")
+        say(f"Found {len(sources)} sources; drafting chapter" if sources else f"Drafting chapter {number}/{len(chapters)}")
         previous = "\n".join(b.narration for b in all_beats[-3:]) or "(start of video)"
         user = (
             f"Video: What if {topic}?\n\nFull outline:\n{outline_text}\n\n"
             f"Last lines already written:\n{previous}\n\n"
             f"Write chapter {number} of {len(chapters)}: {chapter['heading']}.\n"
             f"Summary: {chapter['summary']}\n\n"
-            f"Research sources (use only supported claims; URLs are source references):\n{source_text}\n\n"
-            f"Target: about {chapter_words} words of narration in total.\n"
+            + (f"Research sources (use only supported claims; URLs are source references):\n{source_text}\n\n" if chapter_grounded else "")
+            + f"Target: about {chapter_words} words of narration in total.\n"
             f"Hard minimum: {minimum} narration words. Do not stop early; add "
-            "additional distinct, source-supported beats until the chapter reaches "
-            "the target where the research allows. Never pad with repetition."
+            "additional distinct beats until the chapter reaches the target. "
+            "Never pad with repetition."
         )
-        chapter_beats = _ask(settings, CHAPTER_PROMPT, user, parse_chapter, retries)
+        chapter_beats = _ask(settings, chapter_prompt(chapter_grounded), user, parse_chapter, retries)
         if chapter_beats:  # the first beat carries the chapter heading, for the on-screen chapter card
             chapter_beats[0] = dataclasses.replace(chapter_beats[0], chapter=chapter["heading"])
         all_beats.extend(chapter_beats)
@@ -363,3 +392,28 @@ def generate_script(
             f"below the {minutes:g}-minute target of {target_words} words"
         )
     return script
+
+
+GROUNDED_RULES = """FACTUAL INTEGRITY:
+- Use supplied research as the factual basis for real-world claims.
+- Distinguish demonstrated human evidence from animal studies, proposals,
+  simulations, and theoretical possibilities.
+- Preserve uncertainty and disagreement. Never turn correlation into
+  causation or a possibility into a certainty.
+- The hypothetical premise may be fictional, but clearly separate it from
+  real-world science. Do not claim that speculative technology exists.
+- Before returning JSON, audit every factual sentence against the supplied
+  sources. Remove unsupported details, invented examples presented as facts,
+  and claims stronger than the evidence. Return only the final chapter JSON."""
+
+SPECULATIVE_RULES = """FICTIONAL PREMISE (no research supplied):
+- This premise is imaginative, personal or impossible. Build it from the rules the
+  premise states and from everyday human behavior; there are no sources to follow.
+- Define the premise's limits only as the story needs. Keep them consistent.
+- You may use well-known general facts, but never invent statistics, studies,
+  quotes or named experts, and do not claim that anything fictional exists in
+  the real world. Keep real-world claims modest and clearly hedged."""
+
+
+def chapter_prompt(grounded: bool) -> str:
+    return CHAPTER_PROMPT.replace("@@RULES@@", GROUNDED_RULES if grounded else SPECULATIVE_RULES)
