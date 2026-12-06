@@ -18,7 +18,7 @@ from typing import Any
 from whatif import announce, llm
 from whatif.config import Settings
 from whatif.render import scenery
-from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec
+from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, HOTBAR_ITEMS, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec, HotbarSpec
 from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
@@ -59,6 +59,7 @@ ONLY a JSON object, no prose and no code fences:
   "props": [{"name": "%s"}],
   "extras": "%s|null",
   "weather": "rain|snow|null",
+  "hotbar": {"items": [up to 9 of: %s or null], "selected": 0-8, "label": "short text"} | null,
   "counter": {"label": string, "from": number, "to": number} | null
 }]}
 Rules:
@@ -85,8 +86,12 @@ Rules:
   exactly that number and "label" a short name for it ("WORDS LEARNED"). Never
   invent or estimate a number. Otherwise use null.
 - Pose and expression should match what happens in the beat. Use "baby",
-  "clipboard", "book", "mug" or "phone" only when the beat clearly involves that object.""" % (
-    "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS), "|".join(PROPS), "|".join(EXTRAS),
+  "clipboard", "book", "mug" or "phone" only when the beat clearly involves that object.
+- "hotbar" is a game-style item bar. Use it ONLY when the video is about a video game
+  mechanic (creative mode, building with blocks, an inventory). Then show it on every
+  such beat with the same items, moving "selected" to the tool or block the beat uses.
+  Otherwise null.""" % (
+    "|".join(SETTINGS), "|".join(POSES), "|".join(EXPRESSIONS), "|".join(PROPS), "|".join(EXTRAS), "|".join(HOTBAR_ITEMS),
 )
 
 
@@ -387,6 +392,13 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
             weather = _pick(choice.get("weather"), WEATHER, scenery.guess_weather(narration))
             if weather:
                 scene["weather"] = weather
+            hotbar = HotbarSpec.from_dict(choice.get("hotbar")) if choice.get("hotbar") else None
+            if hotbar:
+                scene["hotbar"] = {"items": list(hotbar.items), "selected": hotbar.selected, "label": hotbar.label}
+            elif "hotbar" not in choice:
+                guessed = scenery.guess_hotbar(narration)
+                if guessed:
+                    scene["hotbar"] = guessed
             if "extras" in choice and choice["extras"] is None:
                 extras = None
             else:

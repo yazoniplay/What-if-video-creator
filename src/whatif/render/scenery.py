@@ -158,6 +158,17 @@ def guess_weather(text: str) -> str | None:
     return None
 
 
+GAME_WORDS = ("hotbar", "inventory", "creative mode", "survival mode", "crafting", "minecraft", "blocks", "pickaxe")
+GAME_HOTBAR = ("pickaxe", "sword", "axe", "shovel", "grass", "stone", "wood", "torch", "apple")
+
+
+def guess_hotbar(text: str) -> dict | None:
+    """A default item bar when the narration is plainly about a game's inventory or building blocks."""
+    if not _has(text.lower(), GAME_WORDS):
+        return None
+    return {"items": list(GAME_HOTBAR), "selected": 0}
+
+
 def guess_pose(text: str) -> str | None:
     lowered = text.lower()
     for pose, words in POSE_RULES:

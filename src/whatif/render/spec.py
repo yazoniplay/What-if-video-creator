@@ -156,6 +156,31 @@ class ChapterSpec:
         return cls(int(_number(raw.get("number"), 1, 1, 99)), raw["heading"].strip()[:80])
 
 
+HOTBAR_ITEMS = ("grass", "dirt", "stone", "wood", "brick", "glass", "sand", "water", "sword", "pickaxe",
+                "axe", "shovel", "torch", "apple", "bread", "bucket", "chest", "gem", "bow", "potion", "map")
+
+
+@dataclass(frozen=True)
+class HotbarSpec:
+    """A game-style row of up to nine item slots (a generic hotbar, e.g. for 'creative mode in real life')."""
+
+    items: tuple[str, ...]
+    selected: int = 0
+    label: str = ""
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "HotbarSpec | None":
+        if isinstance(raw, list):
+            raw = {"items": raw}
+        if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
+            return None
+        items = tuple(i for i in raw["items"][:9] if i in HOTBAR_ITEMS or i is None)
+        if not any(items):
+            return None
+        label = str(raw.get("label") or "").strip()[:24]
+        return cls(items, int(_number(raw.get("selected"), 0, 0, 8)), label)
+
+
 @dataclass(frozen=True)
 class PropSpec:
     name: str
@@ -190,6 +215,7 @@ class SceneSpec:
     tracker: TrackerSpec | None = None
     weather: str | None = None      # rain | snow, drawn over outdoor scenes
     chapter: ChapterSpec | None = None  # chapter card shown at the start of this beat
+    hotbar: HotbarSpec | None = None    # game-style item bar, top right
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SceneSpec":
@@ -215,4 +241,5 @@ class SceneSpec:
             tracker=TrackerSpec.from_dict(raw.get("tracker")),
             weather=_pick(raw.get("weather"), WEATHER, None),
             chapter=ChapterSpec.from_dict(raw.get("chapter")),
+            hotbar=HotbarSpec.from_dict(raw.get("hotbar")),
         )
