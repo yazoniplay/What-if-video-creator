@@ -181,6 +181,24 @@ class HotbarSpec:
         return cls(items, int(_number(raw.get("selected"), 0, 0, 8)), label)
 
 
+OVERLAY_KINDS = ("stat", "fact", "time", "place")
+
+
+@dataclass(frozen=True)
+class OverlaySpec:
+    """A short on-screen callout: a stated number, a fact, a time skip ("Three days later") or a place."""
+
+    kind: str
+    text: str
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "OverlaySpec | None":
+        if not isinstance(raw, dict) or raw.get("kind") not in OVERLAY_KINDS or not isinstance(raw.get("text"), str):
+            return None
+        text = " ".join(raw["text"].split())
+        return cls(raw["kind"], text[:60]) if text else None
+
+
 @dataclass(frozen=True)
 class PropSpec:
     name: str
@@ -216,6 +234,7 @@ class SceneSpec:
     weather: str | None = None      # rain | snow, drawn over outdoor scenes
     chapter: ChapterSpec | None = None  # chapter card shown at the start of this beat
     hotbar: HotbarSpec | None = None    # game-style item bar, top right
+    overlay: OverlaySpec | None = None  # short callout, top centre
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SceneSpec":
@@ -242,4 +261,5 @@ class SceneSpec:
             weather=_pick(raw.get("weather"), WEATHER, None),
             chapter=ChapterSpec.from_dict(raw.get("chapter")),
             hotbar=HotbarSpec.from_dict(raw.get("hotbar")),
+            overlay=OverlaySpec.from_dict(raw.get("overlay")),
         )

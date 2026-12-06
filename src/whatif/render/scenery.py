@@ -158,6 +158,21 @@ def guess_weather(text: str) -> str | None:
     return None
 
 
+_TIME_SKIP = re.compile(
+    r"\b((?:(?:a|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:days?|weeks?|months?|years?|hours?)"
+    r"\s+(?:later|after)|the next (?:morning|day|week|month|year)|(?:by|on) day (?:\w+)|later that (?:day|night|week)"
+    r"|(?:a|one) (?:week|month|year) (?:on|later)))", re.I)
+
+
+def guess_time_skip(text: str) -> str | None:
+    """The phrase that jumps the story forward ("three days later"), capitalised for the screen, or None."""
+    found = _TIME_SKIP.search(text)
+    if not found:
+        return None
+    phrase = found.group(1).strip()
+    return phrase[0].upper() + phrase[1:]
+
+
 GAME_WORDS = ("hotbar", "inventory", "creative mode", "survival mode", "crafting", "minecraft", "blocks", "pickaxe")
 GAME_HOTBAR = ("pickaxe", "sword", "axe", "shovel", "grass", "stone", "wood", "torch", "apple")
 

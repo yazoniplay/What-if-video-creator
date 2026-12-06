@@ -6,7 +6,7 @@ import textwrap
 
 from whatif.render.anim import clamp, ease_in_out, ease_out
 from whatif.render.compose import FONT, HEIGHT, LABEL_BG, WIDTH
-from whatif.render.spec import HotbarSpec, TrackerSpec
+from whatif.render.spec import HotbarSpec, OverlaySpec, TrackerSpec
 from whatif.render.svg import LIME, el, group, rect
 
 TITLE_LENGTH = 3.4      # seconds on screen
@@ -184,3 +184,37 @@ def hotbar_svg(hotbar: HotbarSpec, t: float) -> str:
     sel = hotbar.selected if hotbar.selected < n else 0
     out += rect(x0 + 6 + sel * SLOT - 2, y0 + 4, SLOT + 4, SLOT + 4, "none", stroke="#ffffff", stroke_width=6)
     return group(out)
+
+
+OVERLAY_LENGTH = 3.4
+OVERLAY_START = 0.5     # seconds into the beat
+OVERLAY_WRAP = 34
+_OVERLAY_TAG = {"stat": "BY THE NUMBERS", "fact": "GOOD TO KNOW", "time": "", "place": "LOCATION"}
+
+
+def overlay_svg(overlay: OverlaySpec, t: float, beat_length: float | None = None) -> str:
+    """A callout that drops in at the top centre, holds, and lifts away. Time skips are bigger and plainer."""
+    length = min(OVERLAY_LENGTH, max(1.6, (beat_length or OVERLAY_LENGTH) - OVERLAY_START - 0.3))
+    local = t - OVERLAY_START
+    if local < 0 or local >= length:
+        return ""
+    drop = ease_out(local / 0.4) * (1 - ease_in_out((local - (length - 0.4)) / 0.4))
+    if drop <= 0.01:
+        return ""
+    big = overlay.kind in ("time", "stat")
+    lines = textwrap.wrap(overlay.text, 22 if big else OVERLAY_WRAP, break_long_words=False)[:2] or [""]
+    size = 72 if big else 44
+    tag = _OVERLAY_TAG[overlay.kind]
+    w = min(1100, max(420, int(max(len(ln) for ln in lines) * size * 0.56) + 90))
+    h = 34 + (44 if tag else 0) + len(lines) * size * 1.15
+    x, y = WIDTH / 2 - w / 2, 48
+    body = rect(x, y, w, h, LABEL_BG, rx=16, stroke=LIME, stroke_width=4, opacity=0.95)
+    top = y + 30
+    if tag:
+        body += el("text", tag, x=WIDTH / 2, y=top + 14, font_size=24, font_family=FONT, font_weight="700",
+                   fill=LIME, text_anchor="middle", letter_spacing=3)
+        top += 44
+    body += "".join(el("text", ln, x=WIDTH / 2, y=top + size * 0.88 + i * size * 1.15, font_size=size, font_family=FONT,
+                       font_weight="800", fill="#ffffff", text_anchor="middle", xml_space="preserve")
+                    for i, ln in enumerate(lines))
+    return group(body, transform=f"translate(0 {(drop - 1) * (h + 60):.1f})", opacity=min(1.0, drop * 1.5))

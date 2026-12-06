@@ -18,11 +18,12 @@ from typing import Any
 from whatif import announce, llm
 from whatif.config import Settings
 from whatif.render import scenery
-from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, HOTBAR_ITEMS, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec, HotbarSpec
+from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, HOTBAR_ITEMS, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec, HotbarSpec, OverlaySpec
 from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
 BATCH_SIZE = 10
+OVERLAY_GAP = 3       # at least this many beats between two overlays
 MAX_RUN = 3          # beats in a row allowed in the same place
 SPEAKERS = ("girl_1", "girl_2", "girl_3", "boy_1", "boy_2")
 CAPTION_WORDS = 9
@@ -59,6 +60,7 @@ ONLY a JSON object, no prose and no code fences:
   "props": [{"name": "%s"}],
   "extras": "%s|null",
   "weather": "rain|snow|null",
+  "overlay": {"kind": "stat|fact|time|place", "text": string} | null,
   "hotbar": {"items": [up to 9 of: %s or null], "selected": 0-8, "label": "short text"} | null,
   "counter": {"label": string, "from": number, "to": number} | null
 }]}
@@ -87,6 +89,11 @@ Rules:
   invent or estimate a number. Otherwise use null.
 - Pose and expression should match what happens in the beat. Use "baby",
   "clipboard", "book", "mug" or "phone" only when the beat clearly involves that object.
+- "overlay" is a short on-screen callout and must be RARE: at most one beat in
+  five, null for all the others. Use "time" for a jump in time ("Three days later"),
+  "place" when the story arrives somewhere named, "stat" for ONE number the
+  narration itself states (text like "8 billion people"), "fact" for a short
+  fact worth underlining (under 8 words). Never invent a figure.
 - "hotbar" is a game-style item bar. Use it ONLY when the video is about a video game
   mechanic (creative mode, building with blocks, an inventory). Then show it on every
   such beat with the same items, moving "selected" to the tool or block the beat uses.
@@ -281,6 +288,19 @@ def _props(raw: Any, narration: str, setting: str, index: int = 0, clear_of: lis
     return scenery.place(names[:scenery.MAX_AUTO_PROPS], index, clear_of or [])
 
 
+def _overlay(raw: object, narration: str) -> dict | None:
+    """A valid callout, or None. A "stat" must quote a number the narration actually says."""
+    spec = OverlaySpec.from_dict(raw)
+    if not spec:
+        return None
+    if spec.kind == "stat":
+        said = {d.replace(",", "") for d in re.findall(r"\d[\d,.]*", narration)}
+        shown = {d.replace(",", "").rstrip(".") for d in re.findall(r"\d[\d,.]*", spec.text)}
+        if not shown or not shown <= said:
+            return None
+    return {"kind": spec.kind, "text": spec.text}
+
+
 def _tracker_levels(count: int, stated: dict[int, float]) -> list[float]:
     """The clock at the END of every beat. Beats with a stated time use it; the ones in
     between ramp evenly towards the next stated time, so the box keeps ticking instead
@@ -347,6 +367,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     cast = build_cast(settings, beats, say)
     say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
     scenes: list[dict] = []
+    last_overlay = -OVERLAY_GAP
     previous: set[str] = set()
     previous_setting = ""
     run = 0
@@ -403,6 +424,14 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
                 guessed = scenery.guess_hotbar(narration)
                 if guessed:
                     scene["hotbar"] = guessed
+            overlay = _overlay(choice.get("overlay"), narration)
+            if "overlay" not in choice and not overlay:
+                skip = scenery.guess_time_skip(narration)
+                overlay = {"kind": "time", "text": skip} if skip else None
+            quiet = announcements.get(len(scenes))  # title and chapter cards own the screen
+            if overlay and not quiet and len(scenes) - last_overlay >= OVERLAY_GAP:
+                scene["overlay"] = overlay
+                last_overlay = len(scenes)
             if "extras" in choice and choice["extras"] is None:
                 extras = None
             else:

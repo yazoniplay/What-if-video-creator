@@ -148,6 +148,8 @@ class BeatAnimator:
             front += counter_svg(self.scene.counter, t)
         if self.scene.tracker:
             front += hud.tracker_svg(self.scene.tracker, t, self.plan.duration)
+        if self.scene.overlay and not self.scene.title and not self.scene.chapter:
+            front += hud.overlay_svg(self.scene.overlay, t, self.plan.duration)
         if self.scene.hotbar:
             front += hud.hotbar_svg(self.scene.hotbar, t)
         if self.scene.title:
