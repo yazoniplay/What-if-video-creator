@@ -87,6 +87,7 @@ Rules:
 - Pick the setting that best matches the beat's location. There are many
   places, so use the specific one (laboratory, library, store, gym, station,
   rooftop, arctic, bathroom, garage, stadium, airport, museum, farm, underwater,
+  courtroom, bank, casino, haunted_house, spaceship, moon, wedding,
   kitchen, bedroom, park and so on). "office" is only for an
   actual office; if the place is not covered, choose the closest by mood.
 - Do not stay in one place for more than three beats in a row: move to another

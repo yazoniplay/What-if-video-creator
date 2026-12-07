@@ -25,6 +25,7 @@ SETTINGS = (
     "kitchen", "bedroom", "playground", "park", "beach", "restaurant",
     "laboratory", "library", "store", "gym", "station", "rooftop", "arctic",
     "bathroom", "garage", "stadium", "airport", "museum", "farm", "underwater",
+    "courtroom", "bank", "casino", "haunted_house", "spaceship", "moon", "wedding",
 )
 WEATHER = ("rain", "snow")
 EXTRAS = ("students", "coworkers", "crowd", "passersby", "family")

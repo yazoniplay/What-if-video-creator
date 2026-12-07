@@ -47,3 +47,18 @@ def test_no_place_takes_over_a_long_video(monkeypatch):
     settings_used = [s["setting"] for s in direct.direct_scenes(_settings(), {"title": "", "beats": beats})["scenes"]]
     assert max(settings_used.count(p) for p in set(settings_used)) <= 16 * direct.MAX_SHARE + 2
     assert len(set(settings_used)) >= 3
+
+
+def test_new_comedy_places_are_chosen_and_render():
+    import random, subprocess
+    from whatif.render import backgrounds
+    from whatif.render.scenery import guess_setting
+    from whatif.render.spec import SETTINGS
+    cases = {"The judge bangs the gavel at the trial": "courtroom", "He robs the bank vault": "bank",
+             "Betting everything at the casino": "casino", "A ghost haunts the creepy mansion": "haunted_house",
+             "The bride and groom say their vows": "wedding", "Walking on the moon": "moon",
+             "The astronauts check the cockpit": "spaceship", "They launch a rocket to orbit": "space"}
+    for text, want in cases.items():
+        assert guess_setting(text) == want, text
+    for name in ("courtroom", "bank", "casino", "haunted_house", "spaceship", "moon", "wedding"):
+        assert name in SETTINGS and name in backgrounds.BACKGROUNDS

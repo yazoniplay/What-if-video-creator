@@ -769,3 +769,114 @@ BACKGROUNDS.update({"bathroom": bathroom, "garage": garage, "stadium": stadium, 
                     "museum": museum, "farm": farm, "underwater": underwater})
 OUTDOOR = OUTDOOR + ("stadium", "farm", "underwater")
 WINDOWS["bathroom"] = (0.40, 0.14, 0.14, 0.22)
+
+
+_PALETTES.update({
+    "courtroom": dict(wall="#8a6a48", floor="#5a4330", trim="#6b4f33"),
+    "bank": dict(wall="#b9b09a", floor="#7d756a", trim="#8e8573"),
+    "casino": dict(wall="#5a1f2b", floor="#2f1a4a", trim="#3b1220"),
+    "haunted_house": dict(wall="#3b3a4f", floor="#262532", trim="#2d2c3c"),
+    "spaceship": dict(wall="#7f8da0", floor="#3d4552", trim="#657183"),
+    "wedding": dict(wall="#e6dccb", floor="#c9b79c", trim="#cdbfa8"),
+})
+
+
+def courtroom(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["courtroom"], tod)
+    for i in range(6):  # wall panelling
+        body += rect(w * (0.03 + i * 0.16), h * 0.06, w * 0.14, fy - h * 0.12, tint("#7a5c3c", tod), rx=4, stroke=tint("#5a432c", tod), stroke_width=4)
+    body += rect(w * 0.36, fy - h * 0.3, w * 0.28, h * 0.3, tint("#5a3d24", tod), rx=4) + rect(w * 0.34, fy - h * 0.32, w * 0.32, h * 0.04, tint("#7a5230", tod))  # judge's bench
+    body += rect(w * 0.47, h * 0.14, w * 0.06, h * 0.1, tint("#d9a02b", tod), rx=3) + rect(w * 0.49, h * 0.24, w * 0.02, h * 0.1, tint("#d9a02b", tod))  # scales
+    body += rect(w * 0.44, h * 0.3, w * 0.12, 6, tint("#d9a02b", tod)) + circle(w * 0.445, h * 0.33, h * 0.025, tint("#d9a02b", tod)) + circle(w * 0.555, h * 0.33, h * 0.025, tint("#d9a02b", tod))
+    body += rect(w * 0.06, fy - h * 0.14, w * 0.2, h * 0.14, tint("#6b4a2b", tod), rx=4) + rect(w * 0.74, fy - h * 0.14, w * 0.2, h * 0.14, tint("#6b4a2b", tod), rx=4)
+    return body
+
+
+def bank(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["bank"], tod)
+    for i in range(5):  # marble columns
+        x = w * (0.05 + i * 0.22)
+        body += rect(x, h * 0.04, w * 0.05, fy - h * 0.04, tint("#e6e0d2", tod)) + rect(x - 8, h * 0.04, w * 0.05 + 16, h * 0.03, tint("#d5cebd", tod))
+    body += rect(w * 0.3, fy - h * 0.22, w * 0.4, h * 0.22, tint("#4f5a4a", tod), rx=4)  # teller counter
+    for gx in range(int(w * 0.3), int(w * 0.7), 36):
+        body += rect(gx, fy - h * 0.46, 4, h * 0.24, tint("#c9a64a", tod))
+    body += rect(w * 0.3, fy - h * 0.46, w * 0.4, 6, tint("#c9a64a", tod))
+    body += circle(w * 0.84, h * 0.3, h * 0.12, tint("#8a919c", tod), stroke=tint("#5d636c", tod), stroke_width=10) + circle(w * 0.84, h * 0.3, h * 0.04, tint("#c9ced6", tod))  # vault door
+    return body
+
+
+def casino(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["casino"], tod)
+    for i in range(14):  # carpet pattern and neon
+        body += circle(w * (0.04 + i * 0.075), fy + h * 0.07 + (i % 2) * h * 0.04, 12, "#5b2f86", opacity=0.6)
+    for i, col in enumerate(("#ff3b6b", "#ffd23b", "#3bd1ff", "#7bff6b")):
+        body += rect(w * 0.06 + i * w * 0.24, h * 0.1, w * 0.18, h * 0.04, col, rx=18, opacity=0.9) + rect(w * 0.06 + i * w * 0.24 - 6, h * 0.1 - 6, w * 0.18 + 12, h * 0.04 + 12, col, rx=22, opacity=0.18)
+    for i in range(3):  # slot machines
+        x = w * (0.1 + i * 0.1)
+        body += rect(x, fy - h * 0.34, w * 0.08, h * 0.34, tint("#c0463f", tod), rx=10) + rect(x + 10, fy - h * 0.29, w * 0.08 - 20, h * 0.12, tint("#f4efe6", tod), rx=4)
+        body += "".join(rect(x + 14 + k * (w * 0.08 - 28) / 3, fy - h * 0.27, (w * 0.08 - 28) / 3 - 4, h * 0.08, rng.choice(("#d9a02b", "#c0463f", "#3b8be0")), rx=3) for k in range(3))
+    body += ellipse(w * 0.74, fy - h * 0.08, w * 0.2, h * 0.07, tint("#1f6b3a", tod), stroke=tint("#5d4630", tod), stroke_width=10)  # table
+    return body
+
+
+def haunted_house(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["haunted_house"], tod)
+    body += rect(w * 0.1, h * 0.1, w * 0.16, h * 0.3, "#0f1224", rx=6, stroke="#4a4660", stroke_width=8) + circle(w * 0.18, h * 0.2, h * 0.05, "#f1efd8", opacity=0.9)  # window and moon
+    body += rect(w * 0.5, h * 0.14, w * 0.12, h * 0.2, tint("#4a3f2b", tod), stroke="#7a6a48", stroke_width=6)  # portrait
+    body += ellipse(w * 0.56, h * 0.24, w * 0.025, h * 0.045, "#8a8f98")
+    for i in range(6):  # cobwebs
+        body += line(0, 0, w * 0.1 * (i + 1) / 3, h * 0.18 * (1 - i * 0.12), "#c9ced6", 1.6, opacity=0.5)
+    body += rect(w * 0.82, fy - h * 0.34, 14, h * 0.34, "#5a432c") + rect(w * 0.76, fy - h * 0.34, 14, h * 0.34, "#5a432c") + rect(w * 0.74, fy - h * 0.36, w * 0.14, 10, "#6b4f33")  # candle stand
+    body += circle(w * 0.81, fy - h * 0.39, 12, "#ffb02e", opacity=0.9) + circle(w * 0.81, fy - h * 0.39, 28, "#ffb02e", opacity=0.18)
+    return body
+
+
+def spaceship(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["spaceship"], tod)
+    body += rect(w * 0.2, h * 0.08, w * 0.6, h * 0.34, "#060a1c", rx=h * 0.06, stroke="#3d4552", stroke_width=14)  # viewport
+    for _ in range(60):
+        body += circle(rng.uniform(w * 0.21, w * 0.79), rng.uniform(h * 0.09, h * 0.41), rng.choice((1.2, 1.8, 2.5)), "#f1efd8", opacity=rng.uniform(0.4, 1))
+    body += circle(w * 0.68, h * 0.28, h * 0.09, "#4a7ac0") + circle(w * 0.66, h * 0.26, h * 0.04, "#6fa2d4", opacity=0.6)  # planet
+    body += rect(0, fy - h * 0.2, w * 0.15, h * 0.2, "#4a5666") + rect(w * 0.85, fy - h * 0.2, w * 0.15, h * 0.2, "#4a5666")  # consoles
+    for i, col in enumerate(("#4fd6c4", "#f6d233", "#e8483c", "#4fd6c4", "#f6d233")):
+        body += circle(w * 0.02 + i * w * 0.025, fy - h * 0.15, 6, col) + circle(w * 0.87 + i * w * 0.025, fy - h * 0.15, 6, col)
+    return body
+
+
+def moon(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = rect(0, 0, w, h, "#04060f")
+    for _ in range(90):
+        body += circle(rng.uniform(0, w), rng.uniform(0, fy), rng.choice((1.1, 1.8, 2.6)), "#f1efd8", opacity=rng.uniform(0.4, 1))
+    body += circle(w * 0.78, h * 0.2, h * 0.12, "#4a7ac0") + circle(w * 0.75, h * 0.17, h * 0.05, "#6fa2d4", opacity=0.55) + circle(w * 0.81, h * 0.24, h * 0.04, "#3f9a5a", opacity=0.7)  # Earth
+    body += path(f"M0,{fy:.0f} Q{w * 0.2:.0f},{fy - h * 0.1:.0f} {w * 0.4:.0f},{fy - h * 0.03:.0f} T{w:.0f},{fy - h * 0.05:.0f} L{w},{h} L0,{h} Z", "#8a8f98")
+    body += rect(0, fy, w, h - fy, cv.linear([(0, "#a8adb5"), (1, "#5d636c")]))
+    for _ in range(9):  # craters
+        cx, cy = rng.uniform(0, w), rng.uniform(fy + h * 0.02, h * 0.98)
+        body += ellipse(cx, cy, rng.uniform(30, 90), rng.uniform(8, 20), "#6f757e", opacity=0.8)
+    return body
+
+
+def wedding(cv: Canvas, w: int, h: int, tod: str, rng: random.Random) -> str:
+    fy = h * FLOOR
+    body = _room(cv, w, h, _PALETTES["wedding"], tod)
+    body += path(f"M{w * 0.38:.0f},{fy:.0f} L{w * 0.38:.0f},{h * 0.2:.0f} Q{w * 0.5:.0f},{h * 0.04:.0f} {w * 0.62:.0f},{h * 0.2:.0f} L{w * 0.62:.0f},{fy:.0f}", "none", stroke=tint("#f4efe6", tod), stroke_width=22)  # arch
+    for i in range(14):
+        a = i / 13
+        body += circle(w * 0.38 + a * w * 0.24 + 0, h * (0.2 - 0.14 * math.sin(math.pi * a) * 0.9), 14, rng.choice(("#e8588f", "#f6a3c0", "#ffffff", "#6fb27a")))
+    body += rect(w * 0.44, fy, w * 0.12, h - fy, tint("#c0463f", tod), opacity=0.85)  # aisle runner
+    for side in (0.08, 0.76):
+        for k in range(3):
+            body += rect(w * side + k * w * 0.07, fy - h * 0.1, w * 0.06, h * 0.1, tint("#f4efe6", tod), rx=4) + circle(w * side + k * w * 0.07 + w * 0.03, fy - h * 0.12, 11, "#e8588f")
+    body += "".join(circle(w * (0.05 + i * 0.09), h * 0.08 + (i % 2) * 14, 9, rng.choice(("#f6d233", "#e8588f", "#6fb27a"))) for i in range(11)) + line(0, h * 0.09, w, h * 0.09, "#cdbfa8", 3)
+    return body
+
+
+BACKGROUNDS.update({"courtroom": courtroom, "bank": bank, "casino": casino, "haunted_house": haunted_house,
+                    "spaceship": spaceship, "moon": moon, "wedding": wedding})
+OUTDOOR = OUTDOOR + ("moon",)

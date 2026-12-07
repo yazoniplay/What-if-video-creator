@@ -10,6 +10,13 @@ from whatif.render.spec import MAX_PROPS
 
 # Ordered: the first matching rule wins. Matching is on whole words or word starts.
 SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("courtroom", ("courtroom", "court", "judge", "jury", "lawyer", "lawsuit", "trial", "sued", "verdict")),
+    ("casino", ("casino", "gambling", "poker", "slot", "slots", "jackpot", "roulette", "blackjack")),
+    ("haunted_house", ("haunted", "ghost", "ghosts", "spooky", "creepy", "seance", "haunting")),
+    ("wedding", ("wedding", "bride", "groom", "marry", "married", "marriage", "proposal", "honeymoon")),
+    ("spaceship", ("spaceship", "starship", "cockpit", "astronaut", "astronauts", "space station")),
+    ("moon", ("moon", "lunar")),
+    ("bank", ("bank", "vault", "teller", "robbery", "loan")),
     ("hospital", ("hospital", "delivery room", "operating", "clinic", "ward", "surgery", "ambulance", "doctor", "nurse", "midwife")),
     ("kitchen", ("kitchen", "breakfast", "cooking", "bake", "baking", "oven", "recipe")),
     ("bedroom", ("bedroom", "bedtime", "wake up", "wakes up", "alarm clock", "pillow", "asleep")),
@@ -31,12 +38,12 @@ SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("rooftop", ("rooftop", "skyscraper", "skyline", "balcony")),
     ("arctic", ("arctic", "antarctic", "glacier", "tundra", "polar", "iceberg")),
     ("classroom", ("classroom", "school", "lecture", "university", "campus", "teacher", "students", "homework")),
-    ("office", ("office", "boardroom", "meeting room", "bank", "courtroom", "studio", "registry")),
+    ("office", ("office", "boardroom", "meeting room", "studio", "registry")),
     ("park", ("park", "picnic", "bench", "jogging")),
     ("home", ("home", "living room", "apartment", "house", "dinner", "family", "birthday")),
     ("desert", ("desert", "dune", "canyon", "sahara")),
     ("forest", ("forest", "jungle", "woods", "field", "mountain", "lake", "camping", "campfire")),
-    ("space", ("space", "orbit", "moon", "mars", "station", "planet", "rocket")),
+    ("space", ("space", "orbit", "mars", "planet", "rocket")),
     ("street", ("street", "city", "road", "highway", "market", "square", "bridge", "sidewalk")),
 )
 
@@ -116,7 +123,8 @@ SETTING_PROPS: dict[str, tuple[str, ...]] = {
     "laboratory": ("computer", "lightbulb"), "library": ("bookshelf", "lamp"), "store": ("plant",), "gym": ("trophy", "ball"),
     "station": ("bench", "wall_clock"), "rooftop": ("flag",), "arctic": ("tent", "campfire"),
     "bathroom": ("plant",), "garage": ("car",), "stadium": ("flag", "ball"), "airport": ("wall_clock", "bench"),
-    "museum": ("plant", "bench"), "farm": ("tree", "fence"), "underwater": (),
+    "museum": ("plant", "bench"), "farm": ("tree", "fence"), "underwater": (), "courtroom": ("flag",), "bank": ("plant",), "casino": (), "haunted_house": ("ghost",),
+    "spaceship": (), "moon": ("flag",), "wedding": ("balloons",),
     "office": ("computer", "plant"), "forest": ("campfire",), "hospital": (),
 }
 SLOTS = (0.12, 0.88, 0.30, 0.70, 0.5, 0.2, 0.8, 0.4)  # x fractions along the floor, outermost first
@@ -242,14 +250,14 @@ def guess_pose(text: str) -> str | None:
 
 
 INDOOR = ("home", "kitchen", "bedroom", "classroom", "office", "restaurant", "hospital", "laboratory", "library", "store", "gym",
-          "bathroom", "garage", "museum", "airport")
+          "bathroom", "garage", "museum", "airport", "courtroom", "bank", "casino", "haunted_house", "spaceship", "wedding")
 # Where each prop makes sense. A prop not listed here fits anywhere.
 PROP_SETTINGS: dict[str, tuple[str, ...]] = {
     "toilet": ("bathroom", "home", "airport", "station", "street", "restaurant"),
     "trampoline": ("park", "playground", "home", "street", "gym", "farm"),
     "ufo": ("street", "park", "farm", "forest", "desert", "beach", "rooftop", "playground", "arctic", "stadium"),
     "couch": ("home", "bedroom", "office", "library", "airport", "station"),
-    "ghost": ("home", "bedroom", "library", "museum", "hospital", "garage", "classroom", "office"),
+    "ghost": ("haunted_house", "home", "bedroom", "library", "museum", "hospital", "garage", "classroom", "office"),
     "piano": ("home", "classroom", "museum", "restaurant", "stadium", "street", "park"),
     "bed": ("bedroom", "hospital", "home"), "crib": ("home", "bedroom", "hospital"),
     "highchair": ("home", "kitchen"), "fridge": ("kitchen", "home", "restaurant"),
@@ -310,7 +318,8 @@ def guess_props(text: str, setting: str, index: int = 0, clear_of: list[float] |
 DEFAULT_EXTRAS = {"classroom": "students", "office": "coworkers", "street": "passersby", "park": "passersby",
                   "beach": "passersby", "playground": "crowd", "hospital": "passersby", "restaurant": "passersby",
                   "laboratory": "coworkers", "library": "students", "store": "passersby", "gym": "passersby", "station": "passersby",
-                  "stadium": "crowd", "airport": "passersby", "museum": "passersby"}
+                  "stadium": "crowd", "airport": "passersby", "museum": "passersby", "courtroom": "crowd", "casino": "crowd",
+                  "wedding": "family", "bank": "passersby"}
 
 # Other places that suit a story currently set in a given one, to break up long runs in one room.
 VARIETY = {
@@ -326,6 +335,9 @@ VARIETY = {
     "bathroom": ("bedroom", "home", "kitchen"), "garage": ("home", "street", "store"),
     "stadium": ("street", "gym", "park"), "airport": ("station", "street", "store"),
     "museum": ("library", "street", "classroom"), "farm": ("forest", "park", "home"), "underwater": ("beach", "laboratory"),
+    "courtroom": ("office", "street", "home"), "bank": ("street", "office", "store"), "casino": ("street", "restaurant", "home"),
+    "haunted_house": ("home", "forest", "bedroom"), "spaceship": ("moon", "space", "laboratory"), "moon": ("spaceship", "space", "laboratory"),
+    "wedding": ("restaurant", "park", "home"),
 }
 
 OFFICE_WORDS = ("office", "boss", "meeting", "desk", "coworker", "coworkers", "colleague", "colleagues", "work", "job",
