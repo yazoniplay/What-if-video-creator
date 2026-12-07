@@ -193,10 +193,12 @@ def shot_box(framing: str, t: float, duration: float, shot_index: int, target_xy
              char_height: float, width: int, height: int) -> tuple[float, float, float, float]:
     """Crop window for a shot. Wide shots drift in or out; others hold a character."""
     k = ease_in_out(t / max(duration, 0.001))
+    tall = 1.7 if height > width else 1.0  # portrait frames crop in so people fill the width
     if framing == "wide" or target_xy is None:
         z0, z1 = (1.0, 1.07) if shot_index % 2 == 0 else (1.07, 1.0)
         z = z0 + (z1 - z0) * k
-        cx, cy = width / 2, height / 2
+        cx, cy = width / 2, height * (0.6 if tall > 1 else 0.5)
+        tall = 1.1 if tall > 1 else 1.0  # wide shots keep the whole cast in a portrait frame
         if target_xy is not None:
             cx += (target_xy[0] - cx) * 0.2
     else:
@@ -204,6 +206,7 @@ def shot_box(framing: str, t: float, duration: float, shot_index: int, target_xy
         z = z0 + (z1 - z0) * k
         cx = target_xy[0] + 12.0 * (k - 0.5) * (1 if shot_index % 2 == 0 else -1)
         cy = target_xy[1] - up * char_height
+    z *= tall
     view_w, view_h = width / z, height / z
     left = clamp(cx - view_w / 2, 0, width - view_w)
     top = clamp(cy - view_h / 2, 0, height - view_h)

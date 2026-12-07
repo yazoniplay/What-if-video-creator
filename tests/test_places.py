@@ -62,3 +62,15 @@ def test_new_comedy_places_are_chosen_and_render():
         assert guess_setting(text) == want, text
     for name in ("courtroom", "bank", "casino", "haunted_house", "spaceship", "moon", "wedding"):
         assert name in SETTINGS and name in backgrounds.BACKGROUNDS
+
+
+def test_vertical_flag_renders_portrait_frame(tmp_path):
+    import json, os, subprocess, sys
+    scene = tmp_path / "s.json"
+    scene.write_text(json.dumps({"setting": "wedding", "characters": [{"x": 0.5}], "caption": "Hi"}))
+    out = tmp_path / "s.png"
+    code = ("import sys;from whatif.cli import main;"
+            f"sys.exit(main(['scene',{str(scene)!r},'--vertical','--out',{str(out)!r}]))")
+    subprocess.run([sys.executable, "-c", code], check=True, env={**os.environ, "PYTHONPATH": "src"})
+    from PIL import Image
+    assert Image.open(out).size == (1080, 1920)

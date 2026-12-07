@@ -334,7 +334,7 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
         anim = CharAnim(bob=math.sin(motion_phase * math.tau) * 7.0 * ch.scale,
                         lean=math.sin(motion_phase * math.tau) * 1.8)
     body_scale, head_ratio = BUILD_SCALE.get(ch.build, BUILD_SCALE["average"])
-    H = canvas_h * CHARACTER_HEIGHT * ch.scale * body_scale
+    H = min(canvas_h, canvas_w * 0.8) * CHARACTER_HEIGHT * ch.scale * body_scale  # 9:16 keeps people widescreen-sized
     hr = head_ratio * H
     head_cy = -H + hr
     shoulder_y = -0.745 * H

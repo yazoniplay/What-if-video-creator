@@ -16,7 +16,8 @@ USAGE = (
     '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE] '
     '| whatif scenes SCRIPT.json [--timings FILE] [--directed FILE] [--out-dir DIR] '
     '| whatif direct SCRIPT.json [--out FILE] '
-    '| whatif video SCRIPT.json AUDIO.wav [--out FILE] [--directed FILE] [--timings FILE] [--fps N] [--no-sfx]'
+    '| whatif video SCRIPT.json AUDIO.wav [--out FILE] [--directed FILE] [--timings FILE] [--fps N] [--no-sfx] [--vertical]'
+    '| whatif scene|scenes ... [--vertical]'
 )
 
 
@@ -245,6 +246,11 @@ def _scenes(args: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if "--vertical" in args:  # must be set before any whatif.render module is imported
+        import os
+
+        os.environ["WHATIF_VERTICAL"] = "1"
+        args = [a for a in args if a != "--vertical"]
     if args == ["check"]:
         return _check()
     if args and args[0] == "script":

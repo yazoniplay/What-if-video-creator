@@ -90,10 +90,11 @@ class BeatAnimator:
 
     def _box(self, t: float) -> tuple[float, float, float, float]:
         shot = shotlib.shot_at(self.plan.shots, t)
-        target, char_h = None, HEIGHT * 0.44
+        ref_h = min(HEIGHT, WIDTH * 0.8)
+        target, char_h = None, ref_h * 0.44
         if shot.target is not None and shot.target < len(self.scene.characters):
             ch = self.scene.characters[shot.target]
-            char_h = HEIGHT * 0.44 * ch.scale
+            char_h = ref_h * 0.44 * ch.scale
             target = (ch.x * WIDTH, HEIGHT * (FLOOR + 0.15))
         elif self.scene.characters:
             target = (self.focus * WIDTH, HEIGHT * (FLOOR + 0.15))

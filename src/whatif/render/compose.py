@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -11,7 +12,10 @@ from whatif.render.characters import draw_character, Drawn
 from whatif.render.spec import SceneSpec
 from whatif.render.svg import LIME, Canvas, circle, el, group, line, rect
 
-WIDTH, HEIGHT = 1920, 1080
+# Frame size. WHATIF_VERTICAL=1 (set by `--vertical`) renders 9:16 for Shorts/Reels/TikTok.
+# It is read at import time because every render module binds these names once.
+VERTICAL = os.environ.get("WHATIF_VERTICAL", "") not in ("", "0")
+WIDTH, HEIGHT = (1080, 1920) if VERTICAL else (1920, 1080)
 FONT = "Poppins, Montserrat, DejaVu Sans, sans-serif"
 LABEL_BG = "#19282b"
 
