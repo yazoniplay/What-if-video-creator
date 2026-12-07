@@ -502,6 +502,144 @@ def key(x, y, s, t):
     return out + circle(x - 62 * s, cy - 24 * s, 5 * s, "#fff", opacity=glint)
 
 
+# ---- slapstick and comedy props ---------------------------------------------------------------------------
+
+def banana_peel(x, y, s, t):
+    out = ellipse(x, y, 70 * s, 9 * s, "#000", opacity=0.2)
+    for k, ang in enumerate((-55, 0, 55)):
+        out += group(path(f"M0,0 q{22 * s:.1f},{-70 * s:.1f} {52 * s:.1f},{-36 * s:.1f} q{-8 * s:.1f},{26 * s:.1f} {-52 * s:.1f},{36 * s:.1f} Z", "#f3d23a", stroke="#b89a14", stroke_width=2 * s),
+                     transform=f"translate({x:.1f} {y - 6 * s:.1f}) rotate({ang * 0.8:.1f})")
+    return out + ellipse(x, y - 8 * s, 18 * s, 8 * s, "#f3d23a", stroke="#b89a14", stroke_width=2 * s)
+
+
+def anvil(x, y, s, t):
+    drop = 0.0
+    out = ellipse(x, y, 80 * s, 10 * s, "#000", opacity=0.25)
+    out += _poly([(x - 50 * s, y - 40 * s), (x + 50 * s, y - 40 * s), (x + 36 * s, y), (x - 36 * s, y)], "#4a4f57")
+    out += _poly([(x - 90 * s, y - 80 * s), (x + 60 * s, y - 80 * s), (x + 60 * s, y - 40 * s), (x - 60 * s, y - 40 * s)], "#5d636c")
+    out += _poly([(x - 90 * s, y - 80 * s), (x - 130 * s, y - 70 * s), (x - 90 * s, y - 60 * s)], "#5d636c")
+    return out + rect(x - 88 * s, y - 84 * s, 146 * s, 8 * s, "#8a919c", rx=3 * s) + el("text", "1 TON", x=x - 30 * s, y=y - 14 * s, font_size=16 * s, font_family="sans-serif", font_weight="700", fill="#c9ced6")
+
+
+def piano(x, y, s, t):
+    out = ellipse(x, y, 130 * s, 10 * s, "#000", opacity=0.22)
+    out += rect(x - 120 * s, y - 150 * s, 240 * s, 104 * s, "#1f2227", rx=8 * s)
+    out += rect(x - 120 * s, y - 62 * s, 240 * s, 18 * s, "#f4f2ea", rx=3 * s)
+    for i in range(13):
+        out += rect(x - 120 * s + i * 18.4 * s, y - 62 * s, 1.5 * s, 18 * s, "#8a8f98")
+        if i % 7 not in (2, 6):
+            out += rect(x - 108 * s + i * 18.4 * s, y - 62 * s, 11 * s, 11 * s, "#1f2227")
+    out += rect(x - 110 * s, y - 44 * s, 10 * s, 44 * s, "#262a30") + rect(x + 100 * s, y - 44 * s, 10 * s, 44 * s, "#262a30")
+    return out + rect(x - 20 * s, y - 126 * s, 40 * s, 40 * s, "#2d3138", rx=4 * s)
+
+
+def toilet(x, y, s, t):
+    out = ellipse(x, y, 60 * s, 8 * s, "#000", opacity=0.2)
+    out += rect(x - 36 * s, y - 130 * s, 40 * s, 80 * s, "#f2f5f7", rx=8 * s, stroke="#c4cdd3", stroke_width=2 * s)
+    out += path(f"M{x - 20 * s:.1f},{y - 56 * s:.1f} h{90 * s:.1f} q0,{40 * s:.1f} {-50 * s:.1f},{40 * s:.1f} h{-20 * s:.1f} z", "#f2f5f7", stroke="#c4cdd3", stroke_width=2 * s)
+    out += rect(x - 6 * s, y - 40 * s, 50 * s, 40 * s, "#e4e9ec") + ellipse(x + 20 * s, y - 56 * s, 40 * s, 8 * s, "#bfe3f2")
+    return out + circle(x - 16 * s, y - 138 * s, 5 * s, "#9aa7ae")
+
+
+def trampoline(x, y, s, t):
+    out = ellipse(x, y, 130 * s, 9 * s, "#000", opacity=0.2)
+    dip = math.sin(t * 6) * 6 * s
+    out += path(f"M{x - 120 * s:.1f},{y - 70 * s:.1f} Q{x:.1f},{y - 70 * s + 24 * s + dip:.1f} {x + 120 * s:.1f},{y - 70 * s:.1f}", "none", stroke="#2b2f36", stroke_width=12 * s, stroke_linecap="round")
+    for dx in (-110, -50, 50, 110):
+        out += line(x + dx * s, y - 66 * s, x + dx * s * 1.05, y, "#8a8f98", 6 * s)
+    return out + path(f"M{x - 120 * s:.1f},{y - 76 * s:.1f} L{x + 120 * s:.1f},{y - 76 * s:.1f}", "none", stroke="#3b8be0", stroke_width=8 * s)
+
+
+def cannon(x, y, s, t):
+    out = ellipse(x, y, 90 * s, 9 * s, "#000", opacity=0.22)
+    out += group(rect(-40 * s, -26 * s, 150 * s, 52 * s, "#3a3f46", rx=24 * s) + rect(100 * s, -30 * s, 18 * s, 60 * s, "#2b2f36", rx=6 * s),
+                 transform=f"translate({x:.1f} {y - 80 * s:.1f}) rotate({-18:.1f})")
+    out += circle(x, y - 40 * s, 38 * s, "#5d4630", stroke="#2b2f36", stroke_width=5 * s) + circle(x, y - 40 * s, 10 * s, "#2b2f36")
+    return out + circle(x - 56 * s, y - 112 * s, 6 * s, "#ff9a2e", opacity=0.5 + 0.5 * math.sin(t * 14))
+
+
+def ufo(x, y, s, t):
+    bob = math.sin(t * 2) * 10 * s
+    cy = y - 250 * s + bob
+    out = _poly([(x - 40 * s, cy + 20 * s), (x + 40 * s, cy + 20 * s), (x + 120 * s, y), (x - 120 * s, y)], "#cfeea8", opacity=0.22)
+    out += ellipse(x, cy, 100 * s, 28 * s, "#9aa3b2", stroke="#6a7584", stroke_width=3 * s) + path(f"M{x - 46 * s:.1f},{cy - 12 * s:.1f} a{46 * s:.1f},{46 * s:.1f} 0 0 1 {92 * s:.1f},0 z", "#bfe8f2", opacity=0.9)
+    for i in range(5):
+        out += circle(x - 70 * s + i * 35 * s, cy + 8 * s, 6 * s, "#f6d233" if int(t * 4 + i) % 2 else "#e8483c")
+    return out
+
+
+def ghost(x, y, s, t):
+    float_y = math.sin(t * 2.4) * 12 * s
+    top = y - 230 * s + float_y
+    out = path(f"M{x - 60 * s:.1f},{top + 160 * s:.1f} L{x - 60 * s:.1f},{top + 60 * s:.1f} a{60 * s:.1f},{60 * s:.1f} 0 0 1 {120 * s:.1f},0 L{x + 60 * s:.1f},{top + 160 * s:.1f} "
+               f"l{-20 * s:.1f},{-18 * s:.1f} l{-20 * s:.1f},{18 * s:.1f} l{-20 * s:.1f},{-18 * s:.1f} l{-20 * s:.1f},{18 * s:.1f} l{-20 * s:.1f},{-18 * s:.1f} Z", "#f4f6fa", opacity=0.92, stroke="#cfd6de", stroke_width=3 * s)
+    return out + ellipse(x - 20 * s, top + 70 * s, 8 * s, 12 * s, "#1b1f24") + ellipse(x + 20 * s, top + 70 * s, 8 * s, 12 * s, "#1b1f24") + ellipse(x, top + 100 * s, 10 * s, 14 * s, "#1b1f24")
+
+
+def couch(x, y, s, t):
+    out = ellipse(x, y, 140 * s, 10 * s, "#000", opacity=0.2)
+    out += rect(x - 130 * s, y - 120 * s, 260 * s, 80 * s, "#a8574a", rx=18 * s) + rect(x - 150 * s, y - 80 * s, 50 * s, 60 * s, "#8f463b", rx=14 * s) + rect(x + 100 * s, y - 80 * s, 50 * s, 60 * s, "#8f463b", rx=14 * s)
+    out += rect(x - 100 * s, y - 70 * s, 200 * s, 44 * s, "#bd6a5c", rx=10 * s) + rect(x - 130 * s, y - 24 * s, 12 * s, 24 * s, "#5d4630") + rect(x + 118 * s, y - 24 * s, 12 * s, 24 * s, "#5d4630")
+    return out
+
+
+def bomb(x, y, s, t):
+    out = ellipse(x, y, 50 * s, 8 * s, "#000", opacity=0.22) + circle(x, y - 48 * s, 48 * s, "#2b2f36")
+    out += circle(x - 16 * s, y - 64 * s, 10 * s, "#fff", opacity=0.25) + rect(x - 12 * s, y - 106 * s, 24 * s, 16 * s, "#4a4f57", rx=4 * s)
+    out += path(f"M{x:.1f},{y - 106 * s:.1f} q{20 * s:.1f},{-26 * s:.1f} {34 * s:.1f},{-10 * s:.1f}", "none", stroke="#8a6a48", stroke_width=5 * s)
+    spark = 0.6 + 0.4 * math.sin(t * 25)
+    return out + circle(x + 36 * s, y - 118 * s, 9 * s * spark, "#ffb02e") + circle(x + 36 * s, y - 118 * s, 4 * s, "#fff")
+
+
+def fire(x, y, s, t):
+    out = ellipse(x, y, 70 * s, 8 * s, "#000", opacity=0.2)
+    for i, (dx, hgt, col) in enumerate(((-40, 110, "#e8641f"), (0, 160, "#f08a24"), (40, 100, "#e8641f"), (0, 100, "#f6d233"))):
+        flick = math.sin(t * 9 + i * 1.7) * 10 * s
+        h = hgt * s + flick
+        out += path(f"M{x + dx * s - 28 * s:.1f},{y:.1f} Q{x + dx * s - 30 * s:.1f},{y - h * 0.6:.1f} {x + dx * s + flick * 0.5:.1f},{y - h:.1f} Q{x + dx * s + 30 * s:.1f},{y - h * 0.6:.1f} {x + dx * s + 28 * s:.1f},{y:.1f} Z", col, opacity=0.95)
+    return out
+
+
+def piggybank(x, y, s, t):
+    out = ellipse(x, y, 80 * s, 9 * s, "#000", opacity=0.22)
+    out += ellipse(x, y - 64 * s, 76 * s, 54 * s, "#f0a3b5") + circle(x + 66 * s, y - 70 * s, 28 * s, "#f0a3b5") + ellipse(x + 90 * s, y - 66 * s, 14 * s, 11 * s, "#e58aa0")
+    out += _poly([(x + 52 * s, y - 108 * s), (x + 64 * s, y - 134 * s), (x + 76 * s, y - 104 * s)], "#e58aa0")
+    out += rect(x - 36 * s, y - 118 * s, 44 * s, 6 * s, "#c9647f", rx=3 * s) + circle(x + 70 * s, y - 80 * s, 4 * s, "#1b1f24")
+    return out + rect(x - 44 * s, y - 16 * s, 16 * s, 16 * s, "#e58aa0") + rect(x + 28 * s, y - 16 * s, 16 * s, 16 * s, "#e58aa0")
+
+
+def ice_cream(x, y, s, t):
+    drip = (t * 0.3) % 1.0
+    out = _poly([(x - 36 * s, y - 130 * s), (x + 36 * s, y - 130 * s), (x, y - 20 * s)], "#d9a35b", stroke="#a67c3d", stroke_width=2 * s)
+    out += circle(x, y - 150 * s, 44 * s, "#f0a3b5") + circle(x - 22 * s, y - 128 * s, 28 * s, "#f6e3b0") + circle(x + 24 * s, y - 130 * s, 26 * s, "#8a5a3a")
+    out += circle(x, y - 196 * s, 10 * s, "#d64545")
+    return out + ellipse(x + 30 * s, y - 118 * s + drip * 40 * s, 5 * s, 9 * s, "#8a5a3a", opacity=1 - drip)
+
+
+def megaphone(x, y, s, t):
+    pulse = 1 + 0.06 * math.sin(t * 9)
+    out = path(f"M{x - 40 * s:.1f},{y - 110 * s:.1f} L{x + 50 * s:.1f},{y - 150 * s:.1f} L{x + 50 * s:.1f},{y - 70 * s:.1f} L{x - 40 * s:.1f},{y - 90 * s:.1f} Z", "#e8483c")
+    out += rect(x - 70 * s, y - 112 * s, 32 * s, 24 * s, "#2b2f36", rx=6 * s) + rect(x - 60 * s, y - 88 * s, 12 * s, 32 * s, "#2b2f36")
+    for i in range(3):
+        out += path(f"M{x + (68 + i * 22) * s:.1f},{y - 130 * s - i * 6 * s:.1f} q{14 * s * pulse:.1f},{20 * s:.1f} 0,{40 * s + i * 12 * s:.1f}", "none", stroke="#2b2f36", stroke_width=4 * s, stroke_linecap="round", opacity=1 - i * 0.25)
+    return out
+
+
+def treasure_chest(x, y, s, t):
+    out = ellipse(x, y, 90 * s, 9 * s, "#000", opacity=0.22)
+    out += rect(x - 80 * s, y - 70 * s, 160 * s, 70 * s, "#8a5a33", rx=6 * s) + path(f"M{x - 80 * s:.1f},{y - 70 * s:.1f} a{80 * s:.1f},{50 * s:.1f} 0 0 1 {160 * s:.1f},0 Z", "#a06b3c")
+    out += rect(x - 80 * s, y - 52 * s, 160 * s, 10 * s, "#e6b422") + rect(x - 10 * s, y - 64 * s, 20 * s, 26 * s, "#e6b422", rx=4 * s) + circle(x, y - 52 * s, 4 * s, "#5d4630")
+    glint = 0.5 + 0.5 * math.sin(t * 4)
+    return out + circle(x + 50 * s, y - 112 * s, 6 * s, "#fff", opacity=glint)
+
+
+def guitar(x, y, s, t):
+    out = ellipse(x - 40 * s, y - 20 * s, 60 * s, 12 * s, "#000", opacity=0.18)
+    body = ellipse(0, 0, 50 * s, 60 * s, "#c9843c", stroke="#8a5a2a", stroke_width=3 * s) + ellipse(0, -44 * s, 36 * s, 40 * s, "#c9843c") + circle(0, -6 * s, 16 * s, "#2b2f36")
+    body += rect(-6 * s, -240 * s, 12 * s, 190 * s, "#5d3a1f") + rect(-12 * s, -262 * s, 24 * s, 30 * s, "#3a2412", rx=4 * s)
+    return out + group(body, transform=f"translate({x:.1f} {y - 66 * s:.1f}) rotate({12 + math.sin(t * 3) * 1.5:.1f})")
+
+
 PROPS: dict[str, Prop] = {
     "table": table, "cake": cake, "chair": chair, "desk": desk, "bed": bed, "crib": crib, "highchair": highchair,
     "tv": tv, "bookshelf": bookshelf, "fridge": fridge, "stove": stove, "door": door, "tree": tree, "bush": bush,
@@ -512,6 +650,9 @@ PROPS: dict[str, Prop] = {
     "alarm_clock": alarm_clock, "wall_clock": wall_clock, "coffee": coffee, "hourglass": hourglass, "calendar": calendar,
     "lightbulb": lightbulb,
     "money": money, "coins": coins, "duck": duck, "clown": clown, "dog": dog, "cat": cat, "pizza": pizza,
+    "banana_peel": banana_peel, "anvil": anvil, "piano": piano, "toilet": toilet, "trampoline": trampoline, "cannon": cannon,
+    "ufo": ufo, "ghost": ghost, "couch": couch, "bomb": bomb, "fire": fire, "piggybank": piggybank, "ice_cream": ice_cream,
+    "megaphone": megaphone, "treasure_chest": treasure_chest, "guitar": guitar,
     "burger": burger, "rocket": rocket, "robot": robot, "heart": heart, "bicycle": bicycle, "bus": bus, "key": key,
 }
 

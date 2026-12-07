@@ -142,3 +142,17 @@ def test_model_props_are_topped_up_with_things_the_narration_names():
     from whatif import direct
     names = [p["name"] for p in direct._props([{"name": "balloons"}], "A clown pops them while the duck watches.", "home", 0)]
     assert names[0] == "balloons" and "clown" in names and "duck" in names
+
+
+def test_comedy_props_are_found_drawn_and_sound_right():
+    from whatif.render import scenery, sfx
+    from whatif.render.props import PROPS, draw_prop
+    cases = {"He slips on a banana peel.": "banana_peel", "An anvil lands.": "anvil", "The piano plays itself.": "piano",
+             "A ghost drifts by.": "ghost", "The bomb ticks.": "bomb", "An alien waves.": "ufo", "Ice cream melts.": "ice_cream"}
+    for text, name in cases.items():
+        place = "home" if name == "ghost" else "street"  # a ghost haunts indoors
+        assert name in [p["name"] for p in scenery.guess_props(text, place, 0)], text
+    for name, _ in scenery.PROP_RULES:
+        assert name in PROPS and draw_prop(name, 900, 800, 1.0, 1.0)
+    assert all(sound in sfx.SOUNDS for sound, _ in sfx.PROP_SOUNDS.values())
+    assert "toilet" not in [p["name"] for p in scenery.guess_props("A toilet appears.", "arctic", 0)]

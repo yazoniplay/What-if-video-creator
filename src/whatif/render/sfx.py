@@ -244,7 +244,9 @@ GAIN.update({"laugh": 0.8, "cheer": 0.6, "applause": 0.55, "boom": 0.7, "record_
 POSE_SOUNDS = {"think": "pop", "shrug": "pop", "laugh": "laugh", "cheer": "cheer", "cry": "sad_trombone",
                "jump": "boing", "clap": "applause"}
 PROP_SOUNDS = {"money": ("cash", 0.6), "duck": ("quack", 0.9), "clown": ("honk", 0.7), "rocket": ("boom", 0.4),
-               "dog": ("bark", 0.9), "heart": ("sparkle", 0.5), "robot": ("beep", 0.8), "doorbell": ("doorbell", 0.5)}
+               "dog": ("bark", 0.9), "banana_peel": ("slide_down", 0.7), "anvil": ("crash", 0.5), "piano": ("crash", 0.6),
+               "ufo": ("slide_up", 0.5), "bomb": ("boom", 1.4), "cannon": ("boom", 0.7), "trampoline": ("boing", 0.6),
+               "piggybank": ("cash", 0.7), "treasure_chest": ("sparkle", 0.5), "heart": ("sparkle", 0.5), "robot": ("beep", 0.8), "doorbell": ("doorbell", 0.5)}
 
 
 def events_for(plans: Sequence, max_alarm: float = 6.0) -> list[Cue]:

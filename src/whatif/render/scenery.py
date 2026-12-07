@@ -42,6 +42,22 @@ SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # (prop, keywords). Earlier entries get the better floor slots.
 PROP_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("banana_peel", ("banana peel", "slip", "slips", "slipped", "slipping")),
+    ("anvil", ("anvil", "anvils")),
+    ("piano", ("piano", "pianos")),
+    ("toilet", ("toilet", "toilets", "flush", "flushed")),
+    ("trampoline", ("trampoline", "trampolines")),
+    ("cannon", ("cannon", "cannons", "cannonball")),
+    ("ufo", ("ufo", "ufos", "alien", "aliens", "flying saucer", "spaceship", "abducted")),
+    ("ghost", ("ghost", "ghosts", "haunted", "spooky")),
+    ("couch", ("couch", "sofa")),
+    ("bomb", ("bomb", "bombs", "dynamite", "explode", "explodes", "exploding")),
+    ("fire", ("fire", "flames", "burning", "burns", "blaze")),
+    ("piggybank", ("piggy bank", "savings jar")),
+    ("ice_cream", ("ice cream", "gelato", "sundae")),
+    ("megaphone", ("megaphone", "loudspeaker", "shouting")),
+    ("treasure_chest", ("treasure chest", "chest of gold", "pirate")),
+    ("guitar", ("guitar", "guitars", "band", "concert", "serenade")),
     ("clown", ("clown", "clowns", "circus")),
     ("duck", ("duck", "ducks", "duckling", "quack")),
     ("money", ("money", "cash", "dollars", "dollar", "million", "millionaire", "rich", "refund", "paycheck", "bills")),
@@ -229,6 +245,12 @@ INDOOR = ("home", "kitchen", "bedroom", "classroom", "office", "restaurant", "ho
           "bathroom", "garage", "museum", "airport")
 # Where each prop makes sense. A prop not listed here fits anywhere.
 PROP_SETTINGS: dict[str, tuple[str, ...]] = {
+    "toilet": ("bathroom", "home", "airport", "station", "street", "restaurant"),
+    "trampoline": ("park", "playground", "home", "street", "gym", "farm"),
+    "ufo": ("street", "park", "farm", "forest", "desert", "beach", "rooftop", "playground", "arctic", "stadium"),
+    "couch": ("home", "bedroom", "office", "library", "airport", "station"),
+    "ghost": ("home", "bedroom", "library", "museum", "hospital", "garage", "classroom", "office"),
+    "piano": ("home", "classroom", "museum", "restaurant", "stadium", "street", "park"),
     "bed": ("bedroom", "hospital", "home"), "crib": ("home", "bedroom", "hospital"),
     "highchair": ("home", "kitchen"), "fridge": ("kitchen", "home", "restaurant"),
     "stove": ("kitchen", "home", "restaurant"), "tv": ("home", "bedroom", "restaurant"),
