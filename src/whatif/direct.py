@@ -18,11 +18,13 @@ from typing import Any
 from whatif import announce, llm
 from whatif.config import Settings
 from whatif.render import scenery
-from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, HOTBAR_ITEMS, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec, HotbarSpec, OverlaySpec
+from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, HOTBAR_ITEMS, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec, HotbarSpec, OverlaySpec, SfxSpec
 from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
 BATCH_SIZE = 10
+SFX_GAP = 2           # at least this many beats between sound-effect beats
+LAUGH_GAP = 4         # and between laugh tracks / rimshots
 OVERLAY_GAP = 3       # at least this many beats between two overlays
 MAX_SHARE = 0.25      # no single place for more than this share of the beats
 MAX_RUN = 3          # beats in a row allowed in the same place
@@ -61,6 +63,7 @@ ONLY a JSON object, no prose and no code fences:
   "props": [{"name": "%s"}],
   "extras": "%s|null",
   "weather": "rain|snow|null",
+  "sfx": [{"name": "laugh|rimshot|record_scratch|sad_trombone|boing|honk|crash|cash|gasp|cheer|applause|splat|slide_up|slide_down|boom|bonk|sparkle|doorbell", "at": "start|mid|end"}] | null,
   "overlay": {"kind": "stat|fact|time|place", "text": string} | null,
   "hotbar": {"items": [up to 9 of: %s or null], "selected": 0-8, "label": "short text"} | null,
   "counter": {"label": string, "from": number, "to": number} | null
@@ -91,6 +94,11 @@ Rules:
   invent or estimate a number. Otherwise use null.
 - Pose and expression should match what happens in the beat. Use "baby",
   "clipboard", "book", "mug" or "phone" only when the beat clearly involves that object.
+- "sfx" adds comedy sound effects, at most one beat in two and null elsewhere. Put
+  "laugh" or "rimshot" at "end" after a punchline; "record_scratch" at "start" of a
+  sudden reveal; "sad_trombone" on a failure; "boing" for springy or silly moves;
+  "crash", "splat" or "bonk" on an impact; "gasp" on a shock; "cash" for money;
+  "honk" for a clown or car; "boom" for an explosion; "sparkle" for magic.
 - "overlay" is a short on-screen callout and must be RARE: at most one beat in
   five, null for all the others. Use "time" for a jump in time ("Three days later"),
   "place" when the story arrives somewhere named, "stat" for ONE number the
@@ -374,6 +382,7 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     say(f"Cast: {len(cast)} characters, {sum(1 for c in cast.values() if c['voice'])} with voices")
     scenes: list[dict] = []
     last_overlay = -OVERLAY_GAP
+    last_sfx = last_laugh = -99
     counts: dict[str, int] = {}
     previous: set[str] = set()
     previous_setting = ""
@@ -447,6 +456,15 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
             if overlay and not quiet and len(scenes) - last_overlay >= OVERLAY_GAP:
                 scene["overlay"] = overlay
                 last_overlay = len(scenes)
+            effects = [x for x in (SfxSpec.from_dict(i) for i in (choice.get("sfx") if isinstance(choice.get("sfx"), list) else [])[:2]) if x]
+            if effects and not quiet and len(scenes) - last_sfx >= SFX_GAP:
+                if any(e.name in ("laugh", "rimshot") for e in effects) and len(scenes) - last_laugh < LAUGH_GAP:
+                    effects = [e for e in effects if e.name not in ("laugh", "rimshot")]
+                if effects:
+                    scene["sfx"] = [{"name": e.name, "at": e.at} for e in effects]
+                    last_sfx = len(scenes)
+                    if any(e.name in ("laugh", "rimshot") for e in effects):
+                        last_laugh = len(scenes)
             if "extras" in choice and choice["extras"] is None:
                 extras = None
             else:

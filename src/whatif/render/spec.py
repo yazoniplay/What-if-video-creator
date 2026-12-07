@@ -200,6 +200,27 @@ class OverlaySpec:
         return cls(raw["kind"], text[:60]) if text else None
 
 
+SFX_NAMES = ("laugh", "rimshot", "record_scratch", "sad_trombone", "boing", "honk", "crash", "cash", "gasp", "cheer",
+             "applause", "splat", "slide_up", "slide_down", "boom", "bonk", "sparkle", "doorbell", "quack", "bark")
+SFX_AT = ("start", "mid", "end")
+
+
+@dataclass(frozen=True)
+class SfxSpec:
+    """A sound effect the director wants in this beat, e.g. a rimshot on the last words."""
+
+    name: str
+    at: str = "end"
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> "SfxSpec | None":
+        if isinstance(raw, str):
+            raw = {"name": raw}
+        if not isinstance(raw, dict) or raw.get("name") not in SFX_NAMES:
+            return None
+        return cls(raw["name"], raw.get("at") if raw.get("at") in SFX_AT else "end")
+
+
 @dataclass(frozen=True)
 class PropSpec:
     name: str
@@ -236,6 +257,7 @@ class SceneSpec:
     chapter: ChapterSpec | None = None  # chapter card shown at the start of this beat
     hotbar: HotbarSpec | None = None    # game-style item bar, top right
     overlay: OverlaySpec | None = None  # short callout, top centre
+    sfx: tuple[SfxSpec, ...] = ()       # comedy sound effects (laugh, rimshot, ...)
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SceneSpec":
@@ -263,4 +285,5 @@ class SceneSpec:
             chapter=ChapterSpec.from_dict(raw.get("chapter")),
             hotbar=HotbarSpec.from_dict(raw.get("hotbar")),
             overlay=OverlaySpec.from_dict(raw.get("overlay")),
+            sfx=tuple(x for x in (SfxSpec.from_dict(i) for i in (raw.get("sfx") if isinstance(raw.get("sfx"), list) else [])[:2]) if x),
         )
