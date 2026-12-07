@@ -15,8 +15,11 @@ STATIC_POSES = ("stand", "wave", "hands_on_head", "arms_out", "hold", "point")
 ACTIONS = ("clap", "jump", "cheer", "dance", "shrug", "think", "raise_hand", "laugh", "cry", "write")
 POSES = STATIC_POSES + ACTIONS
 EXPRESSIONS = ("neutral", "happy", "surprised", "worried", "tired", "sad")
-HAIR = ("none", "short", "bun", "long", "cap")
-HOLDING = (None, "baby", "clipboard", "book", "mug", "phone")
+HAIR = ("none", "short", "bun", "long", "cap", "curly", "spiky", "pigtails", "ponytail", "bob", "mohawk", "balding")
+ACCESSORIES = (None, "glasses", "sunglasses", "tophat", "beanie", "crown", "partyhat", "chefhat", "wizardhat", "cowboyhat",
+               "headphones", "bowtie", "tie", "beard", "moustache", "cape", "scarf")
+BUILDS = ("average", "tall", "short", "kid", "elder")
+HOLDING = (None, "baby", "clipboard", "book", "mug", "phone", "cane", "umbrella", "balloon", "flowers", "microphone")
 SETTINGS = (
     "hospital", "street", "classroom", "desert", "home", "office", "forest", "space",
     "kitchen", "bedroom", "playground", "park", "beach", "restaurant",
@@ -63,6 +66,7 @@ class CharacterSpec:
     hair: str = "none"
     hair_color: str = BLACK
     accessory: str | None = None
+    build: str = "average"   # body shape: tall, short, kid (small, big head), elder (stooped)
     holding: str | None = None
     label: str | None = None
     name: str | None = None  # stable identity across beats; used to match speakers
@@ -87,7 +91,8 @@ class CharacterSpec:
             skin=_color(raw.get("skin"), d.skin),
             hair=_pick(raw.get("hair"), HAIR, d.hair),
             hair_color=_color(raw.get("hair_color"), d.hair_color),
-            accessory="glasses" if raw.get("accessory") == "glasses" else None,
+            accessory=_pick(raw.get("accessory"), ACCESSORIES, None),
+            build=_pick(raw.get("build"), BUILDS, d.build),
             holding=_pick(raw.get("holding"), HOLDING, None),
             label=label.strip().upper()[:18] if isinstance(label, str) and label.strip() else None,
             name=str(raw["name"]).strip().upper() if isinstance(raw.get("name"), str) and raw["name"].strip() else None,

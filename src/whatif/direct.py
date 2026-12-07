@@ -18,7 +18,7 @@ from typing import Any
 from whatif import announce, llm
 from whatif.config import Settings
 from whatif.render import scenery
-from whatif.render.spec import EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, HOTBAR_ITEMS, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec, HotbarSpec, OverlaySpec, SfxSpec
+from whatif.render.spec import ACCESSORIES, BUILDS, EXPRESSIONS, EXTRAS, WEATHER, HAIR, HOLDING, HOTBAR_ITEMS, MAX_PROPS, POSES, SETTINGS, UNITS, CharacterSpec, HotbarSpec, OverlaySpec, SfxSpec
 from whatif.render.props import PROPS
 from whatif.script import ScriptError, _ask, _extract_json
 
@@ -41,9 +41,10 @@ the dialogue speaker IDs, return ONLY a JSON object, no prose and no code fences
   "name": string,          // copied EXACTLY from the character list
   "outfit": "#rrggbb",     // torso colour, muted, clearly different per character
   "pants": "#rrggbb",
-  "hair": "none|short|bun|long|cap",
+  "hair": "none|short|bun|long|cap|curly|spiky|pigtails|ponytail|bob|mohawk|balding",
   "hair_color": "#rrggbb",
-  "accessory": "glasses|none",
+  "accessory": "none|glasses|sunglasses|tophat|beanie|crown|partyhat|chefhat|wizardhat|cowboyhat|headphones|bowtie|tie|beard|moustache|cape|scarf",
+  "build": "average|tall|short|kid|elder",
   "voice": "girl_1|girl_2|girl_3|boy_1|boy_2|null"
 }]}
 Rules:
@@ -51,7 +52,11 @@ Rules:
 - Give each dialogue speaker ID to at most one character, and each character at
   most one voice. Match gender and role to the speaker ID where it is obvious
   (girl_* for female characters, boy_* for male). Use null for silent characters.
-- A character who speaks must be given a voice."""
+- A character who speaks must be given a voice.
+- Make the cast visually distinct and fitting: a child is "kid", a grandparent is
+  "elder" (with a cane later), a chef gets "chefhat", a king "crown", a wizard
+  "wizardhat", a boss "tie", a hero "cape". Vary hair and builds across the cast;
+  do not give everyone the same look."""
 
 SCENE_PROMPT = """You are the art director of a flat 2D animated explainer using
 round-headed stick figures. For EACH numbered beat choose how it looks. Return
@@ -188,6 +193,10 @@ def build_cast(settings: Settings, beats: list[dict], log: Callable[[str], None]
         row = dict(raw.get(name, {}))
         row.setdefault("outfit", _FALLBACK_OUTFITS[index % len(_FALLBACK_OUTFITS)])
         row["hair"] = row["hair"] if row.get("hair") in HAIR else "short"
+        if row.get("accessory") not in ACCESSORIES:
+            row["accessory"] = None
+        if row.get("build") not in BUILDS:
+            row["build"] = "average"
         voice = row.get("voice")
         if voice in SPEAKERS and voice not in taken:
             taken.add(voice)

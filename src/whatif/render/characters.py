@@ -95,6 +95,30 @@ def _hair(cv: Canvas, kind: str, color: str, hr: float, cy: float) -> tuple[str,
             sign * hr * 0.98 - 0.26 * hr, cy - 0.1 * hr, 0.52 * hr, 2.1 * hr, color, rx=0.26 * hr
         )
         return side(-1) + side(1), fringe
+    if kind == "curly":
+        puffs = "".join(circle(math.cos(a) * hr * 0.85, cy - hr * 0.1 + math.sin(a) * hr * 0.85, hr * 0.38, color)
+                        for a in [math.pi + i * math.pi / 6 for i in range(7)])
+        return puffs, ""
+    if kind == "spiky":
+        spikes = "".join(path(f"M{-hr * 0.9 + i * hr * 0.45:.1f},{cy - hr * 0.55:.1f} L{-hr * 0.7 + i * hr * 0.45:.1f},{cy - hr * 1.45:.1f} "
+                              f"L{-hr * 0.45 + i * hr * 0.45:.1f},{cy - hr * 0.55:.1f} Z", color) for i in range(5))
+        return "", spikes + fringe
+    if kind == "pigtails":
+        tails = "".join(circle(sign * hr * 1.12, cy + hr * 0.2, hr * 0.3, color) + rect(sign * hr * 1.12 - hr * 0.1, cy + hr * 0.25, hr * 0.2, hr * 0.8, color, rx=hr * 0.1)
+                        for sign in (-1, 1))
+        return tails, fringe
+    if kind == "ponytail":
+        tail = path(f"M{-hr * 0.8:.1f},{cy - hr * 0.5:.1f} q{-hr * 0.9:.1f},{hr * 0.1:.1f} {-hr * 0.7:.1f},{hr * 1.5:.1f} "
+                    f"q{hr * 0.3:.1f},{-hr * 0.5:.1f} {hr * 0.6:.1f},{-hr * 1.1:.1f} Z", color)
+        return tail, fringe
+    if kind == "bob":
+        side = lambda sign: rect(sign * hr * 0.98 - 0.3 * hr, cy - 0.1 * hr, 0.6 * hr, 1.15 * hr, color, rx=0.3 * hr)  # noqa: E731
+        return side(-1) + side(1), fringe
+    if kind == "mohawk":
+        return "", "".join(path(f"M{-hr * 0.3 + i * hr * 0.2:.1f},{cy - hr * 0.9:.1f} L{-hr * 0.2 + i * hr * 0.2:.1f},{cy - hr * 1.55:.1f} "
+                               f"L{i * hr * 0.2 + hr * 0.0:.1f},{cy - hr * 0.9:.1f} Z", color) for i in range(4))
+    if kind == "balding":
+        return "".join(circle(sign * hr * 0.92, cy + hr * 0.02, hr * 0.26, color) for sign in (-1, 1)), ""
     if kind == "cap":
         r = hr * 1.05
         base = cy - 0.3 * hr
@@ -216,7 +240,89 @@ def _held(kind: str | None, H: float, color: str) -> str:
         x, y = 0.045 * H, -0.62 * H
         return (rect(x, y, 0.05 * H, 0.09 * H, "#1c1f24", rx=0.008 * H)
                 + rect(x + 0.004 * H, y + 0.007 * H, 0.042 * H, 0.076 * H, "#7fc4ff", rx=0.005 * H))
+    if kind == "cane":
+        x = 0.13 * H
+        return (line(x, -0.5 * H, x, -0.02 * H, "#7a5230", 0.014 * H)
+                + path(f"M{x:.1f},{-0.5 * H:.1f} q0,{-0.04 * H:.1f} {-0.04 * H:.1f},{-0.04 * H:.1f}", "none", stroke="#7a5230", stroke_width=0.014 * H, stroke_linecap="round"))
+    if kind == "umbrella":
+        return (line(0.07 * H, -0.62 * H, 0.2 * H, -0.2 * H, "#2b2f36", 0.01 * H)
+                + path(f"M{0.05 * H:.1f},{-0.62 * H:.1f} q{0.04 * H:.1f},{-0.1 * H:.1f} {0.13 * H:.1f},{-0.08 * H:.1f} L{0.09 * H:.1f},{-0.6 * H:.1f} Z", "#d64545"))
+    if kind == "balloon":
+        return (line(0.04 * H, -0.5 * H, 0.14 * H, -1.1 * H, "#cfd6de", 0.004 * H)
+                + el("ellipse", cx=0.14 * H, cy=-1.19 * H, rx=0.065 * H, ry=0.085 * H, fill="#e8483c"))
+    if kind == "flowers":
+        return (line(0.06 * H, -0.54 * H, 0.1 * H, -0.7 * H, "#4f9a4f", 0.012 * H)
+                + "".join(circle((0.07 + 0.03 * i) * H, (-0.74 + 0.012 * (i % 2)) * H, 0.022 * H, c) for i, c in enumerate(("#e8588f", "#f6d233", "#e8483c"))))
+    if kind == "microphone":
+        return line(0.06 * H, -0.58 * H, 0.09 * H, -0.7 * H, "#2b2f36", 0.012 * H) + circle(0.095 * H, -0.72 * H, 0.025 * H, "#8a8f98")
     return ""
+
+
+def _flat(color: str) -> str:
+    return color if color not in (BLACK, "#000000") else "#6b4a2b"
+
+
+def _head_gear(kind: str | None, hr: float, cy: float, hair_color: str) -> str:
+    """Hats, headphones, sunglasses, beard and moustache, drawn in head coordinates."""
+    top = cy - hr
+    if kind == "tophat":
+        return (ellipse(0, top + 0.18 * hr, 0.85 * hr, 0.16 * hr, "#1f2227")
+                + rect(-0.52 * hr, top - 0.78 * hr, 1.04 * hr, 0.98 * hr, "#262a30", rx=0.05 * hr)
+                + rect(-0.52 * hr, top - 0.08 * hr, 1.04 * hr, 0.2 * hr, "#c0463f"))
+    if kind == "beanie":
+        return (path(f"M{-1.04 * hr:.1f},{cy - 0.22 * hr:.1f} A{1.04 * hr:.1f},{1.04 * hr:.1f} 0 0 1 {1.04 * hr:.1f},{cy - 0.22 * hr:.1f} Z", "#c0463f")
+                + rect(-1.06 * hr, cy - 0.34 * hr, 2.12 * hr, 0.16 * hr, "#9a342d", rx=0.06 * hr) + circle(0, top - 0.06 * hr, 0.22 * hr, "#f0e6d8"))
+    if kind == "crown":
+        pts = " ".join(f"{x * hr:.1f},{(top + y * hr):.1f}" for x, y in ((-0.6, 0.25), (-0.6, -0.5), (-0.3, -0.1), (0, -0.7), (0.3, -0.1), (0.6, -0.5), (0.6, 0.25)))
+        return el("polygon", points=pts, fill="#f2c230", stroke="#b8901a", stroke_width=0.04 * hr) + circle(0, top - 0.5 * hr, 0.07 * hr, "#d64545")
+    if kind == "partyhat":
+        return (path(f"M{-0.5 * hr:.1f},{top + 0.2 * hr:.1f} L{0.5 * hr:.1f},{top + 0.2 * hr:.1f} L{0.05 * hr:.1f},{top - 1.4 * hr:.1f} Z", "#e8588f")
+                + path(f"M{-0.3 * hr:.1f},{top - 0.25 * hr:.1f} L{0.3 * hr:.1f},{top - 0.1 * hr:.1f}", "none", stroke="#f6d233", stroke_width=0.1 * hr)
+                + circle(0.05 * hr, top - 1.42 * hr, 0.14 * hr, "#f6d233"))
+    if kind == "chefhat":
+        return (rect(-0.55 * hr, top - 0.1 * hr, 1.1 * hr, 0.4 * hr, "#f7f7f5") + circle(-0.4 * hr, top - 0.4 * hr, 0.4 * hr, "#f7f7f5")
+                + circle(0.4 * hr, top - 0.4 * hr, 0.4 * hr, "#f7f7f5") + circle(0, top - 0.6 * hr, 0.45 * hr, "#f7f7f5"))
+    if kind == "wizardhat":
+        return (ellipse(0, top + 0.22 * hr, 1.1 * hr, 0.2 * hr, "#3d3a8c")
+                + path(f"M{-0.7 * hr:.1f},{top + 0.2 * hr:.1f} L{0.7 * hr:.1f},{top + 0.2 * hr:.1f} L{0.2 * hr:.1f},{top - 1.9 * hr:.1f} Z", "#4b47b0")
+                + circle(0.0, top - 0.5 * hr, 0.1 * hr, "#f6d233"))
+    if kind == "cowboyhat":
+        return (ellipse(0, top + 0.2 * hr, 1.35 * hr, 0.2 * hr, "#8a5c33")
+                + path(f"M{-0.7 * hr:.1f},{top + 0.2 * hr:.1f} Q{-0.7 * hr:.1f},{top - 0.7 * hr:.1f} {-0.2 * hr:.1f},{top - 0.5 * hr:.1f} "
+                       f"Q{0:.1f},{top - 0.35 * hr:.1f} {0.2 * hr:.1f},{top - 0.5 * hr:.1f} Q{0.7 * hr:.1f},{top - 0.7 * hr:.1f} {0.7 * hr:.1f},{top + 0.2 * hr:.1f} Z", "#a06f3f"))
+    if kind == "headphones":
+        return (path(f"M{-1.05 * hr:.1f},{cy:.1f} A{1.05 * hr:.1f},{1.15 * hr:.1f} 0 0 1 {1.05 * hr:.1f},{cy:.1f}", "none", stroke="#2b2f36", stroke_width=0.14 * hr)
+                + rect(-1.2 * hr, cy - 0.3 * hr, 0.34 * hr, 0.7 * hr, "#c0463f", rx=0.1 * hr) + rect(0.86 * hr, cy - 0.3 * hr, 0.34 * hr, 0.7 * hr, "#c0463f", rx=0.1 * hr))
+    if kind == "sunglasses":
+        ey = cy - 0.05 * hr
+        lens = lambda x: rect(x - 0.28 * hr, ey - 0.17 * hr, 0.56 * hr, 0.34 * hr, "#2b2e35", rx=0.12 * hr, stroke="#e9e9e6", stroke_width=0.05 * hr)  # noqa: E731
+        return lens(-0.40 * hr) + lens(0.18 * hr) + line(-0.12 * hr, ey, -0.10 * hr, ey, "#e9e9e6", 0.05 * hr) + line(-0.5 * hr, ey - 0.08 * hr, -0.36 * hr, ey - 0.08 * hr, "#8fa0b8", 0.04 * hr)
+    color = _flat(hair_color)
+    if kind == "beard":
+        return path(f"M{-0.85 * hr:.1f},{cy + 0.25 * hr:.1f} Q{-0.9 * hr:.1f},{cy + 1.2 * hr:.1f} {0:.1f},{cy + 1.25 * hr:.1f} "
+                    f"Q{0.9 * hr:.1f},{cy + 1.2 * hr:.1f} {0.85 * hr:.1f},{cy + 0.25 * hr:.1f} Q{0:.1f},{cy + 0.62 * hr:.1f} {-0.85 * hr:.1f},{cy + 0.25 * hr:.1f} Z", color)
+    if kind == "moustache":
+        return (path(f"M{-0.34 * hr:.1f},{cy + 0.34 * hr:.1f} q{0.17 * hr:.1f},{-0.2 * hr:.1f} {0.34 * hr:.1f},0 q{0.17 * hr:.1f},{0.2 * hr:.1f} {0.34 * hr:.1f},0 "
+                     f"q{-0.17 * hr:.1f},{0.1 * hr:.1f} {-0.34 * hr:.1f},{0.0 * hr:.1f} q{-0.17 * hr:.1f},{0.1 * hr:.1f} {-0.34 * hr:.1f},0 Z", color))
+    return ""
+
+
+def _neckwear(kind: str | None, H: float, shoulder_y: float) -> str:
+    y = shoulder_y + 0.01 * H
+    if kind == "bowtie":
+        return path(f"M0,{y:.1f} L{-0.06 * H:.1f},{y - 0.025 * H:.1f} L{-0.06 * H:.1f},{y + 0.025 * H:.1f} Z M0,{y:.1f} L{0.06 * H:.1f},{y - 0.025 * H:.1f} L{0.06 * H:.1f},{y + 0.025 * H:.1f} Z", "#c0463f") + circle(0, y, 0.014 * H, "#9a342d")
+    if kind == "tie":
+        return path(f"M{-0.016 * H:.1f},{y:.1f} L{0.016 * H:.1f},{y:.1f} L{0.028 * H:.1f},{y + 0.17 * H:.1f} L0,{y + 0.2 * H:.1f} L{-0.028 * H:.1f},{y + 0.17 * H:.1f} Z", "#c0463f")
+    if kind == "scarf":
+        return rect(-0.105 * H, y - 0.02 * H, 0.21 * H, 0.045 * H, "#d9a02b", rx=0.02 * H) + rect(0.03 * H, y, 0.04 * H, 0.14 * H, "#d9a02b", rx=0.012 * H)
+    return ""
+
+
+def _cape(H: float, shoulder_y: float, hip_y: float) -> str:
+    return path(f"M{-0.1 * H:.1f},{shoulder_y:.1f} L{0.1 * H:.1f},{shoulder_y:.1f} L{0.2 * H:.1f},{hip_y + 0.18 * H:.1f} L{-0.2 * H:.1f},{hip_y + 0.18 * H:.1f} Z", "#c0463f")
+
+
+BUILD_SCALE = {"average": (1.0, 0.115), "tall": (1.14, 0.108), "short": (0.86, 0.12), "kid": (0.62, 0.17), "elder": (0.93, 0.115)}
 
 
 def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int,
@@ -227,8 +333,9 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
     if anim is None:
         anim = CharAnim(bob=math.sin(motion_phase * math.tau) * 7.0 * ch.scale,
                         lean=math.sin(motion_phase * math.tau) * 1.8)
-    H = canvas_h * CHARACTER_HEIGHT * ch.scale
-    hr = 0.115 * H
+    body_scale, head_ratio = BUILD_SCALE.get(ch.build, BUILD_SCALE["average"])
+    H = canvas_h * CHARACTER_HEIGHT * ch.scale * body_scale
+    hr = head_ratio * H
     head_cy = -H + hr
     shoulder_y = -0.745 * H
     torso_w, torso_h = 0.19 * H, 0.37 * H
@@ -289,14 +396,18 @@ def draw_character(cv: Canvas, ch: "CharacterSpec", canvas_w: int, canvas_h: int
     behind_hair, front_hair = _hair(cv, ch.hair, ch.hair_color, hr, head_cy)
     tilt = f"rotate({anim.head_tilt:.2f} 0 {head_cy + hr * 0.9:.1f})"
     hair_back = group(behind_hair, transform=tilt) if behind_hair else ""
-    head = group(face + front_hair, transform=tilt)
+    gear = _head_gear(ch.accessory, hr, head_cy, ch.hair_color)
+    on_top = ch.accessory in ("tophat", "beanie", "crown", "partyhat", "chefhat", "wizardhat", "cowboyhat", "headphones")
+    head = group(face + (front_hair + gear if on_top else gear + front_hair), transform=tilt)
 
     # The head is drawn as its own groups so it can tilt while the body leans;
     # back hair stays behind the torso.
-    upper = hair_back + torso + placket + neck + "".join(arms) + _held(ch.holding, H, ch.outfit) + head
+    cape = _cape(H, shoulder_y, hip_y) if ch.accessory == "cape" else ""
+    upper = hair_back + cape + torso + placket + _neckwear(ch.accessory, H, shoulder_y) + neck + "".join(arms) + _held(ch.holding, H, ch.outfit) + head
     body = legs + feet + (group(upper, transform=f"translate(0 {drop:.1f})") if drop else upper)
     body_x = ch.x * canvas_w + anim.dx
-    transform = f"translate({body_x:.1f},{ground_y + anim.bob:.1f}) rotate({anim.lean:.2f})"
+    stoop = 6.0 if ch.build == "elder" else 0.0
+    transform = f"translate({body_x:.1f},{ground_y + anim.bob:.1f}) rotate({anim.lean + stoop:.2f})"
     if ch.facing == "left":
         transform += " scale(-1,1)"
     return Drawn(
