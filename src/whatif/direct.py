@@ -362,11 +362,12 @@ def direct_scenes(settings: Settings, script: dict, log: Callable[[str], None] |
     if not isinstance(beats, list) or not beats:
         raise ScriptError("Script has no beats")
     title = str(script.get("title") or "").strip()
-    tracker = build_tracker(settings, title, beats, say) if title else None
+    short = script.get("format") == "short"  # short videos open on the joke: no stats box, title or chapter cards
+    tracker = build_tracker(settings, title, beats, say) if title and not short else None
     say(f"Stats box: {tracker['label'] + ' (' + tracker['unit'] + ')' if tracker else 'none'}")
     elapsed = 0.0
     stated: dict[int, float] = {}
-    announcements = announce.plan(beats, title)
+    announcements = {} if short else announce.plan(beats, title)
     game = scenery.is_game_video(title, [str(b.get("narration", "")) for b in beats if isinstance(b, dict)])
     say(f"Hotbar: {'on (video game topic)' if game else 'off'}")
     cast = build_cast(settings, beats, say)

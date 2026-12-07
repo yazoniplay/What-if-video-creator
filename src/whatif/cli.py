@@ -12,7 +12,7 @@ from whatif import llm, research, script
 from whatif.config import ConfigError, load_settings
 
 USAGE = (
-    'Usage: whatif check | whatif script "<topic>" [--minutes N] [--out FILE] '
+    'Usage: whatif check | whatif script "<topic>" [--minutes N | --short [--seconds N]] [--out FILE] '
     '| whatif voice SCRIPT.json [--out FILE] | whatif scene SCENE.json [--out FILE] '
     '| whatif scenes SCRIPT.json [--timings FILE] [--directed FILE] [--out-dir DIR] '
     '| whatif direct SCRIPT.json [--out FILE] '
@@ -42,6 +42,9 @@ def _take_option(args: list[str], name: str) -> tuple[str | None, list[str]]:
 def _script(args: list[str]) -> int:
     try:
         out_value, args = _take_option(args, "--out")
+        seconds_value, args = _take_option(args, "--seconds")
+        short = "--short" in args
+        args = [a for a in args if a != "--short"]
         minutes_value, args = _take_option(args, "--minutes")
         minutes = float(minutes_value) if minutes_value else 8.0
         if not math.isfinite(minutes):
@@ -62,14 +65,19 @@ def _script(args: list[str]) -> int:
         return 2
     try:
         settings = load_settings()
-        result = script.generate_script(settings, topic, minutes, log=lambda m: print(m, file=sys.stderr, flush=True), checkpoint=save_partial)
+        log = lambda m: print(m, file=sys.stderr, flush=True)  # noqa: E731
+        if short:
+            result = script.generate_short(settings, topic, float(seconds_value) if seconds_value else 45.0, log=log)
+        else:
+            result = script.generate_script(settings, topic, minutes, log=log, checkpoint=save_partial)
     except (ConfigError, llm.LLMError, script.ScriptError, research.ResearchError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
     partial.unlink(missing_ok=True)
     out.write_text(json.dumps(dataclasses.asdict(result), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Wrote {len(result.beats)} beats, {result.word_count} words (~{result.estimated_minutes:.1f} min at {script.WORDS_PER_MINUTE} wpm) to {out}")
+    length = f"~{result.word_count / script.SHORT_WORDS_PER_SECOND:.0f} s short" if short else f"~{result.estimated_minutes:.1f} min at {script.WORDS_PER_MINUTE} wpm"
+    print(f"Wrote {len(result.beats)} beats, {result.word_count} words ({length}) to {out}")
     return 0
 
 

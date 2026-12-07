@@ -171,6 +171,7 @@ class Script:
     title: str
     beats: list[Beat]
     sources: list[dict[str, str]] = field(default_factory=list)
+    format: str = "long"  # "short" for a one-pass comedy short
 
     @property
     def word_count(self) -> int:
@@ -417,3 +418,95 @@ SPECULATIVE_RULES = """FICTIONAL PREMISE (no research supplied):
 
 def chapter_prompt(grounded: bool) -> str:
     return CHAPTER_PROMPT.replace("@@RULES@@", GROUNDED_RULES if grounded else SPECULATIVE_RULES)
+
+
+SHORT_PROMPT = """You are a comedy writer for viral short videos (30 to 60 seconds).
+The video is animated: simple round-headed stick figures acting out a funny "what if".
+The goal is to make the viewer laugh out loud and want to share it. Facts are
+optional; jokes are not.
+
+Return ONLY a JSON object, no prose and no code fences:
+{
+  "title": string,           // a funny, specific title (under 70 characters)
+  "beats": [
+    {
+      "narration": string,   // what the deadpan narrator says
+      "emphasis": [string],  // 1-2 words copied EXACTLY from this narration
+      "setting": string,     // specific, drawable location
+      "characters": [string],
+      "dialogue": [{"speaker": "girl_1|girl_2|girl_3|boy_1|boy_2", "text": string}]
+    }
+  ]
+}
+
+COMEDY CRAFT:
+- Open on the premise inside the first sentence. No intro, no "imagine", no
+  throat clearing. The first beat is already funny or intriguing.
+- Take the premise literally and escalate it: each beat is a bigger, dumber or
+  more petty consequence than the one before. Use the rule of three: set up a
+  pattern twice, break it the third time.
+- Jokes come from specific, visual, absurd details and from how ordinary people
+  would react: deadpan understatement, wrong priorities, over-reactions, loopholes.
+- The narrator is dry and calm while the situation gets crazier. Characters react
+  with short, human lines: panic, denial, bargaining, petty arguments.
+- Plant a running gag or object in the first third and bring it back twice. The
+  last beat is the best joke or a sharp twist, and it must land on its final
+  words. End there: no moral, no recap, no "and that's what would happen".
+- Keep everything drawable: each beat is one clear visual moment with named
+  objects (a duck, money, balloons, a clown, a rocket, pizza, a dog) and a place.
+- Never explain a joke. Never use meme phrases, "plot twist", or forced puns.
+  Never mock real groups of people. Keep it clean and good-natured.
+
+FORMAT RULES:
+- %(beats)s beats, about %(words)d narration words in total. Each narration is one
+  or two short spoken sentences, at most %(maxwords)d words.
+- At least 4 different beats contain dialogue (1 or 2 punchy lines, under 12 words
+  each). Dialogue must add a reaction or a joke the narration does not already say.
+- speaker is exactly one of girl_1, girl_2, girl_3, boy_1, boy_2. Keep one ID per
+  character, and list every speaker in that beat's "characters".
+- Vary the settings: at least three different places for a 12-beat short.
+"""
+
+SHORT_MAX_BEAT_WORDS = 20
+SHORT_WORDS_PER_SECOND = 2.6
+
+
+def generate_short(
+    settings: Settings,
+    topic: str,
+    seconds: float = 45.0,
+    retries: int = 2,
+    log: Callable[[str], None] | None = None,
+) -> Script:
+    """A 20-90 second comedy short written in a single pass: no research, no chapters."""
+    if not 20 <= seconds <= 90:
+        raise ScriptError("seconds must be between 20 and 90 for a short")
+    say = log or (lambda _message: None)
+    words = int(seconds * SHORT_WORDS_PER_SECOND)
+    beat_count = max(8, round(words / 11))
+    prompt = SHORT_PROMPT % {"beats": beat_count, "words": words, "maxwords": SHORT_MAX_BEAT_WORDS}
+    minimum = int(words * 0.7)
+    title = ""
+
+    def parse_short(text: str) -> list[Beat]:
+        nonlocal title
+        data = _extract_json(text)
+        beats = parse_beats(data.get("beats"))
+        too_long = [i for i, b in enumerate(beats, 1) if len(b.narration.split()) > SHORT_MAX_BEAT_WORDS]
+        if too_long:
+            raise ScriptError(f"Beats {too_long} are longer than {SHORT_MAX_BEAT_WORDS} words; keep each short and punchy")
+        if sum(bool(b.dialogue) for b in beats) < 4:
+            raise ScriptError("At least 4 different beats must contain character dialogue")
+        total = sum(len(b.narration.split()) for b in beats)
+        if total < minimum:
+            raise ScriptError(f"Only {total} narration words; need about {words}. Add more escalating beats")
+        if len({b.setting.strip().lower() for b in beats}) < 3:
+            raise ScriptError("Use at least three different places")
+        heading = data.get("title")
+        title = " ".join(heading.split())[:90] if isinstance(heading, str) and heading.strip() else f"What if {topic}?"
+        return beats
+
+    say(f"Writing a ~{int(seconds)}-second comedy short ({beat_count} beats)")
+    beats = _ask(settings, prompt, f"Premise: What if {topic}?", parse_short, retries)
+    say(f"Short ready: {len(beats)} beats, {sum(len(b.narration.split()) for b in beats)} words")
+    return Script(title, beats, [], "short")

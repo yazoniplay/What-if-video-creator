@@ -42,3 +42,10 @@ def plan(beats: list, title: str | None) -> dict[int, Announcement]:
             word = _WORDS[number] if number < len(_WORDS) else str(number)
             found[index] = Announcement("chapter", f"Chapter {word}. {heading}", heading, number)
     return found
+
+
+def plan_for(data: object) -> dict[int, Announcement]:
+    """Announcements for a loaded script.json. Short videos open on the joke: no title or chapter cards."""
+    if not isinstance(data, dict) or data.get("format") == "short":
+        return {}
+    return plan(data.get("beats") if isinstance(data.get("beats"), list) else [], data.get("title"))

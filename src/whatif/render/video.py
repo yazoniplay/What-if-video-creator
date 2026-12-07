@@ -252,7 +252,7 @@ def render_video(
 
     duration = _audio_duration(audio_path)
     scenes, speaker_names = _load_scenes(beats, directed)
-    for at, spoken in announce.plan(beats, data.get("title") if isinstance(data, dict) else None).items():
+    for at, spoken in announce.plan_for(data).items():
         if spoken.kind == "title" and not any(sc.title for sc in scenes):
             scenes[at] = dataclasses.replace(scenes[at], title=spoken.heading[:90])
         elif spoken.kind == "chapter" and not scenes[at].chapter:

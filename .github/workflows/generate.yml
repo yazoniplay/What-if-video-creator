@@ -7,8 +7,13 @@ on:
         description: 'Finish the sentence: "What if ..."'
         required: true
         type: string
+      format:
+        description: "long = researched story video, short = 20-90 second comedy short"
+        type: choice
+        options: [long, short]
+        default: long
       minutes:
-        description: "Target length in minutes"
+        description: "Target length in minutes (long) or seconds in the short, e.g. 45 (short)"
         required: true
         default: "8"
         type: string
@@ -40,10 +45,18 @@ jobs:
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
       - name: Generate script
-        run: whatif script "$TOPIC" --minutes "$MINUTES"
+        run: |
+          if [ "$FORMAT" = "short" ]; then
+            SECONDS_WANTED="${MINUTES_OR_SECONDS%.*}"
+            if [ "$SECONDS_WANTED" -lt 20 ] 2>/dev/null; then SECONDS_WANTED=45; fi  # the long-video default of 8 is not seconds
+            whatif script "$TOPIC" --short --seconds "$SECONDS_WANTED"
+          else
+            whatif script "$TOPIC" --minutes "$MINUTES_OR_SECONDS"
+          fi
         env:
           TOPIC: ${{ inputs.topic }}
-          MINUTES: ${{ inputs.minutes }}
+          FORMAT: ${{ inputs.format }}
+          MINUTES_OR_SECONDS: ${{ inputs.minutes }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CARTESIA_API_KEY: ${{ secrets.CARTESIA_API_KEY }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
